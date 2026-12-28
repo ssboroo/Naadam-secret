@@ -1,13 +1,18 @@
 class_name AssetLib
 extends RefCounted
 
-# Same KayKit bases for players and NPC visitors so thieves cannot be spotted by silhouette.
-const BODIES := [
-	"res://assets/models/cc0/kaykit/Knight.glb",
-	"res://assets/models/cc0/kaykit/Mage.glb",
-	"res://assets/models/cc0/kaykit/Rogue.glb",
-	"res://assets/models/cc0/kaykit/Barbarian.glb",
-]
+# Drop-in paths. Replace the GLB and keep the filename.
+const CHARACTERS := {
+	"wrestler": "res://assets/models/characters/wrestler.glb",
+	"grandfather_blue": "res://assets/models/characters/grandfather_blue.glb",
+	"woman_green": "res://assets/models/characters/woman_green.glb",
+	"archer": "res://assets/models/characters/archer.glb",
+	"horse_trainer": "res://assets/models/characters/horse_trainer.glb",
+	"khuushuur_seller": "res://assets/models/characters/khuushuur_seller.glb",
+	"young_man": "res://assets/models/characters/young_man.glb",
+	"young_woman": "res://assets/models/characters/young_woman.glb",
+	"police": "res://assets/models/characters/police.glb",
+}
 
 static func instantiate_model(path: String) -> Node3D:
 	if ResourceLoader.exists(path):
@@ -24,5 +29,5 @@ static func instantiate_model(path: String) -> Node3D:
 	holder.add_child(mesh)
 	return holder
 
-static func body_path(index: int) -> String:
-	return BODIES[index % BODIES.size()]
+static func character_path(type_id: String) -> String:
+	return str(CHARACTERS.get(type_id, CHARACTERS.young_man))

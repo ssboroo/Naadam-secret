@@ -9,7 +9,9 @@ This project is inspired only by the social-stealth party-game genre. It does no
 - 2 to 8 players, nickname, private room code or public lobby
 - Solo practice with helper bots
 - Authoritative dedicated server: clients send inputs, the server decides movement, theft, arrests, and the winner
-- Guards never receive thief identities
+- Guards never receive thief identities, names, or hidden movement flags during a round
+- Thieves disguise as one of eight crowd types; police wear a separate uniform
+- Three maps: central stadium, horse-racing field, and countryside naadam
 - English and Mongolian Cyrillic UI, including Ө and Ү
 - Desktop keyboard/mouse and phone touch controls
 - Cross-play target: Windows, Android, and iPhone on the same WebSocket protocol
@@ -44,8 +46,9 @@ Create a room in one client and join with the code in the other. If the lobby is
 
 Controls:
 
-- Desktop: WASD or arrows to move, Shift to sprint, E or Space to act
-- Phone: left virtual stick, sprint and action buttons
+- Desktop: WASD or arrows to move, Shift to sprint, Space to jump, E to act, Q disguise, F blend, R bump, G drop, H whistle, T inspect
+- Phone: left virtual stick, plus action, sprint, jump, disguise, and role buttons
+- Character models load from `assets/models/characters/<type>.glb`. Replace a file to drop in a final model.
 
 ## Tests
 
