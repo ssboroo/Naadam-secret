@@ -1,0 +1,15 @@
+.godot/
+*.translation
+export/
+build/
+android/
+.import/
+*.apk
+*.aab
+*.ipa
+*.exe
+*.pck
+__pycache__/
+*.pyc
+.DS_Store
+tools/__pycache__/
