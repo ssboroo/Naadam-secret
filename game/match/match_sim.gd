@@ -42,6 +42,7 @@ var treasures: Array = []
 var dropped: Array = []
 var events: Array = []
 var practice: bool = false
+var forced_role: String = ""
 var host_id: int = 0
 var rng := RandomNumberGenerator.new()
 var map_id: String = "stadium"
@@ -152,8 +153,8 @@ func _crowd_roster() -> Array:
 	return roster
 
 func _make_npc(i: int, type_id: String) -> Dictionary:
-	var spots: Array = map.get("spawns", [[0, 0]])
-	var home := _vec(spots[i % spots.size()]) + Vector2(rng.randf_range(-2.4, 2.4), rng.randf_range(-2.4, 2.4))
+	var half := float(map.get("half", 40)) - 8.0
+	var home := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
 	home = _free_point(home)
 	return {
 		"id": _new_actor_id(),
@@ -416,6 +417,45 @@ func _assign_roles() -> void:
 		var role := "guard" if police_ids.has(id) else "thief"
 		players[id].role = role
 		last_roles[id] = role
+	if practice and (forced_role == "guard" or forced_role == "thief"):
+		var human_id := -1
+		for id in ids:
+			if not bool(players[id].get("bot", false)):
+				human_id = int(id)
+				players[id].role = forced_role
+				last_roles[id] = forced_role
+		# Keep the police count stable when practice forces the human role.
+		var guards: Array = []
+		var thieves: Array = []
+		for id in ids:
+			if str(players[id].role) == "guard":
+				guards.append(id)
+			else:
+				thieves.append(id)
+		while guards.size() > police_n:
+			var drop := -1
+			for id in guards:
+				if int(id) != human_id:
+					drop = int(id)
+					break
+			if drop < 0:
+				break
+			players[drop].role = "thief"
+			last_roles[drop] = "thief"
+			guards.erase(drop)
+			thieves.append(drop)
+		while guards.size() < police_n and thieves.size() > 0:
+			var pick := -1
+			for id in thieves:
+				if int(id) != human_id:
+					pick = int(id)
+					break
+			if pick < 0:
+				break
+			players[pick].role = "guard"
+			last_roles[pick] = "guard"
+			thieves.erase(pick)
+			guards.append(pick)
 
 func apply_action(peer_id: int, action: String, target: Variant = null) -> void:
 	if not players.has(peer_id):
@@ -660,10 +700,19 @@ func _tick_npcs(dt: float) -> void:
 			npc.anim = "run"
 			continue
 		npc.wait -= dt
+		if str(npc.state) == "look":
+			npc.yaw += dt * 0.7
+			npc.anim = _npc_idle_anim(str(npc.type))
+			if npc.wait <= 0.0:
+				_choose_npc_goal(npc)
+			continue
 		var pos := Vector2(npc.x, npc.z)
 		var target := Vector2(npc.tx, npc.tz)
 		if pos.distance_to(target) < 0.45 or npc.wait <= 0.0:
-			_choose_npc_goal(npc)
+			npc.state = "look"
+			npc.wait = rng.randf_range(1.8, 4.2)
+			npc.anim = "idle"
+			continue
 		var dir: Vector2 = Vector2(npc.tx, npc.tz) - pos
 		if dir.length() > 0.08:
 			dir = dir.normalized()
@@ -674,6 +723,8 @@ func _tick_npcs(dt: float) -> void:
 			npc.yaw = atan2(dir.x, dir.y)
 			npc.anim = "walk"
 		else:
+			npc.state = "look"
+			npc.wait = rng.randf_range(1.8, 4.2)
 			npc.anim = _npc_idle_anim(str(npc.type))
 
 func _npc_idle_anim(type_id: String) -> String:
@@ -693,9 +744,10 @@ func _choose_npc_goal(npc: Dictionary) -> void:
 	var spots: Array = map.get("spawns", [[0, 0]])
 	var spot := _vec(spots[rng.randi() % spots.size()])
 	npc.state = "wander"
-	npc.tx = spot.x + rng.randf_range(-2, 2)
-	npc.tz = spot.y + rng.randf_range(-2, 2)
-	npc.wait = rng.randf_range(2.0, 5.0)
+	var half := float(map.get("half", 40)) - 8.0
+	npc.tx = clampf(spot.x + rng.randf_range(-8, 8), -half, half)
+	npc.tz = clampf(spot.y + rng.randf_range(-8, 8), -half, half)
+	npc.wait = rng.randf_range(4.0, 8.0)
 	if npc.type == "khuushuur_seller" and craft_spots.size() > 0:
 		var stall := _vec(craft_spots[rng.randi() % craft_spots.size()])
 		npc.tx = stall.x + rng.randf_range(-1.5, 1.5)
@@ -1189,6 +1241,8 @@ func _free_prisoner(p: Dictionary, self_escape: bool) -> void:
 
 func _quickchat(p: Dictionary, phrase: String) -> void:
 	var allowed := ["qc_police", "qc_go", "qc_help", "qc_fake", "qc_carry"]
+	if str(p.role) == "guard":
+		allowed = ["qc_suspect", "qc_backup", "qc_booking", "qc_search", "qc_clear"]
 	if not allowed.has(phrase):
 		return
 	p.speech = phrase

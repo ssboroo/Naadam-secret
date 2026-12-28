@@ -35,6 +35,11 @@ func ensure_room(code: String, is_public: bool = false, practice: bool = false, 
 	var sim := MatchSim.new(randi())
 	sim.practice = practice
 	sim.apply_settings(0, {"map": map_id})
+	if practice:
+		var args := OS.get_cmdline_user_args()
+		for i in args.size():
+			if str(args[i]) == "--role" and i + 1 < args.size():
+				sim.forced_role = str(args[i + 1])
 	_rooms[code] = {
 		"code": code,
 		"public": is_public,

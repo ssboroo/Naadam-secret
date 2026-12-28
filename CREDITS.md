@@ -2,13 +2,16 @@
 
 Naadam Secret uses original festival props generated for this project, plus the free assets below. Only the files the game loads are included.
 
+## Festival cast and props
+- Character models in `assets/models/characters` were prepared for this project from the approved Naadam reference images, then re-posed so the arms hang and the clips play in game.
+- Stylized festival props in `assets/models/stylized` are original models made for this project: gers, tents, carts, crates, fences, rails, bunting, the ovoo, the wrestling ring, and the stadium bowl.
+- Players and crowd NPCs of the same type load the same character file.
+
 ## KayKit — Character Pack: Adventurers (CC0)
 - Author: Kay Lousberg
 - Source: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-- Also: https://kaylousberg.itch.io/kaykit
-- Files used: `Knight.glb`, `Mage.glb`, `Rogue.glb`, `Barbarian.glb`
 - License: CC0 1.0. See `assets/cc0_sources/KAYKIT_ADVENTURERS_LICENSE.txt`
-- In game: players, NPC visitors, wrestlers, and the archer share these bases. Fantasy weapons, shields, capes, and helmets are hidden. Original deel and hat meshes are attached to the `hips` and `head` bones, and body materials are recolored.
+- These files are no longer the in-game crowd. They remain only as unused source material if present.
 
 ## Quaternius — Ultimate Animated Animals, Horse (CC0)
 - Author: Quaternius

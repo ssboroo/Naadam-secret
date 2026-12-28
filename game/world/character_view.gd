@@ -18,7 +18,10 @@ func setup(id: int, crowd_type: String) -> void:
 	type_id = crowd_type
 	_model = AssetLib.instantiate_model(AssetLib.character_path(crowd_type))
 	add_child(_model)
+	_limit_shadows(_model)
+	_enable_lod(_model)
 	_anim = _find_anim(_model)
+	_loop_clips()
 	_speech = _label3d(2.15, Color(1, 1, 1))
 	_emote = _label3d(2.45, Color(1.0, 0.9, 0.4))
 	add_child(_speech)
@@ -80,22 +83,53 @@ func apply_pose(x: float, y: float, z: float, yaw: float, anim: String, carried:
 			_model.position.y = absf(sin(_bob)) * 0.04
 	else:
 		_model.position.y = 0.0
-	play_state(anim)
+	var clip := anim
+	if emote != "":
+		clip = emote
+	elif carried:
+		clip = "idle"
+	elif anim == "dance":
+		clip = "cheer"
+	elif anim == "watch" or anim == "serve" or anim == "transform":
+		clip = "idle"
+	play_state(clip)
+
+func _loop_clips() -> void:
+	if _anim == null:
+		return
+	for anim_name in _anim.get_animation_list():
+		var clip := _anim.get_animation(anim_name)
+		if clip == null:
+			continue
+		var key := str(anim_name).to_lower()
+		if key.contains("jump") or key.contains("bow"):
+			clip.loop_mode = Animation.LOOP_NONE
+		else:
+			clip.loop_mode = Animation.LOOP_LINEAR
 
 func play_state(state: String) -> void:
 	if state == _state:
+		if _anim and not _anim.is_playing() and state != "jump" and state != "bow":
+			_anim.play(_anim.current_animation)
 		return
 	_state = state
 	if _anim == null:
 		return
-	var candidates: Array = ["Idle"]
+	var candidates: Array = [state, "idle"]
 	if state == "walk":
-		candidates = ["Walking_A", "Walk", "Idle"]
-	elif state == "run" or state == "jump":
-		candidates = ["Running_A", "Run", "Idle"]
-	for anim_name in _anim.get_animation_list():
-		for want in candidates:
-			if str(anim_name).contains(str(want)):
+		candidates = ["walk", "idle"]
+	elif state == "run":
+		candidates = ["run", "walk", "idle"]
+	elif state == "jump":
+		candidates = ["jump", "idle"]
+	elif state == "carry":
+		candidates = ["carry", "idle"]
+	elif state == "wave" or state == "cheer" or state == "bow":
+		candidates = [state, "idle"]
+	for want in candidates:
+		for anim_name in _anim.get_animation_list():
+			var key := str(anim_name).to_lower()
+			if key == str(want) or key.begins_with(str(want) + "_") or key.contains(str(want)):
 				_anim.play(anim_name)
 				return
 
@@ -119,6 +153,20 @@ func _label3d(height: float, color: Color) -> Label3D:
 	label.outline_size = 8
 	label.text = ""
 	return label
+
+func _enable_lod(node: Node) -> void:
+	if node is GeometryInstance3D:
+		var geo := node as GeometryInstance3D
+		geo.lod_bias = 0.45 if OS.has_feature("mobile") else 0.7
+		geo.extra_cull_margin = 0.4
+	for child in node.get_children():
+		_enable_lod(child)
+
+func _limit_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_limit_shadows(child)
 
 func _find_anim(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:

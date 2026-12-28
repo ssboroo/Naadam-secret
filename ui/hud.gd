@@ -28,6 +28,8 @@ var escape_panel: PanelContainer
 var escape_label: Label
 var settings_box: VBoxContainer
 var lobby_label: Label
+var quick_box: HFlowContainer
+var _quick_role: String = ""
 var _font: Font
 var _pattern: Array = []
 var _taps: Array = []
@@ -45,13 +47,29 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout_hud()
 
+func _chip(fill: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = fill.lightened(0.28)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(16)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
 func _layout_hud() -> void:
 	var s := get_viewport_rect().size
+	var timer_back := get_node_or_null("TimerBack") as Panel
+	if timer_back:
+		timer_back.position = Vector2(s.x * 0.5 - 110, 12)
+		timer_back.size = Vector2(220, 54)
 	if timer_label:
-		timer_label.position = Vector2(s.x * 0.5 - 90, 8)
-		timer_label.size = Vector2(180, 36)
+		timer_label.position = Vector2(s.x * 0.5 - 110, 14)
+		timer_label.size = Vector2(220, 52)
 	if info_label:
-		info_label.position = Vector2(s.x * 0.5 - 240, 44)
+		info_label.position = Vector2(s.x * 0.5 - 240, 70)
 		info_label.size = Vector2(480, 28)
 	if slots:
 		slots.position = Vector2(s.x * 0.5 - 240, s.y - 78)
@@ -68,7 +86,7 @@ func _layout_hud() -> void:
 		results_panel.size = Vector2(480, 280)
 	if chat_panel:
 		var chat_w := minf(340.0, s.x * 0.38)
-		chat_panel.position = Vector2(s.x - chat_w - 16.0, 78.0)
+		chat_panel.position = Vector2(s.x - chat_w - 16.0, 86.0)
 		chat_panel.size = Vector2(chat_w, 168.0)
 	if disguise_panel:
 		disguise_panel.position = Vector2(s.x * 0.5 - 210, s.y * 0.5 - 150)
@@ -94,6 +112,7 @@ func apply_snapshot(snap: Dictionary, _my_id: int, role: String) -> void:
 	else:
 		role_label.text = Loc.t("role_hidden")
 	_refresh_slots(snap, role)
+	_refresh_quick(role)
 	var you: Dictionary = snap.get("you", {})
 	escape_panel.visible = bool(you.get("jailed", false)) and phase == "playing"
 	if escape_panel.visible:
@@ -134,9 +153,22 @@ func add_chat(msg: String) -> void:
 	chat_box.append_text("%s\n" % msg)
 
 func _build() -> void:
-	timer_label = _label(30)
+	timer_label = _label(34)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	timer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	timer_label.add_theme_color_override("font_color", Color(0.18, 0.28, 0.48))
+	timer_label.add_theme_color_override("font_outline_color", Color(1, 0.98, 0.92))
+	timer_label.add_theme_constant_override("outline_size", 8)
+	var timer_back := Panel.new()
+	timer_back.name = "TimerBack"
+	var timer_style := StyleBoxFlat.new()
+	timer_style.bg_color = Color(1.0, 0.96, 0.86, 0.94)
+	timer_style.border_color = Color(0.95, 0.62, 0.22)
+	timer_style.set_border_width_all(4)
+	timer_style.set_corner_radius_all(22)
+	timer_back.add_theme_stylebox_override("panel", timer_style)
+	timer_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(timer_back)
 	add_child(timer_label)
 
 	role_label = _label(16)
@@ -165,7 +197,9 @@ func _build() -> void:
 	add_child(slots)
 
 	action_button = Button.new()
-	action_button.text = Loc.t("interact")
+	action_button.text = "●  " + Loc.t("interact")
+	action_button.add_theme_stylebox_override("normal", _chip(Color(0.95, 0.45, 0.28)))
+	action_button.add_theme_stylebox_override("hover", _chip(Color(1.0, 0.58, 0.36)))
 	action_button.pressed.connect(func(): action_pressed.emit())
 	add_child(action_button)
 
@@ -187,15 +221,9 @@ func _build() -> void:
 	send_button.pressed.connect(_send_chat)
 	row.add_child(send_button)
 	chat_edit.text_submitted.connect(func(_t): _send_chat())
-	var quick := HFlowContainer.new()
-	chat_panel.add_child(quick)
-	for phrase in ["qc_police", "qc_go", "qc_help", "qc_fake", "qc_carry"]:
-		var qb := Button.new()
-		qb.text = Loc.t(phrase)
-		qb.custom_minimum_size = Vector2(0, 28)
-		var key: String = phrase
-		qb.pressed.connect(func(): quickchat.emit(key))
-		quick.add_child(qb)
+	quick_box = HFlowContainer.new()
+	chat_panel.add_child(quick_box)
+	_refresh_quick("")
 
 	var emotes := HBoxContainer.new()
 	emotes.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -204,10 +232,16 @@ func _build() -> void:
 	emotes.offset_right = 320
 	emotes.offset_bottom = 150
 	add_child(emotes)
-	for pair in [["emote_wave", "wave"], ["emote_cheer", "cheer"], ["emote_bow", "bow"]]:
+	for pair in [["✦", "wave", Color(0.28, 0.62, 0.95)], ["★", "cheer", Color(0.96, 0.62, 0.18)], ["↓", "bow", Color(0.32, 0.72, 0.46)]]:
 		var b := Button.new()
-		b.text = Loc.t(pair[0])
-		var kind: String = pair[1]
+		b.text = str(pair[0])
+		b.tooltip_text = Loc.t("emote_" + str(pair[1]))
+		b.custom_minimum_size = Vector2(52, 44)
+		var kind: String = str(pair[1])
+		var fill: Color = pair[2]
+		b.add_theme_stylebox_override("normal", _chip(fill))
+		b.add_theme_stylebox_override("hover", _chip(fill.lightened(0.12)))
+		b.add_theme_font_size_override("font_size", 22)
 		b.pressed.connect(func(): emote.emit(kind))
 		emotes.add_child(b)
 
@@ -317,6 +351,23 @@ func _build() -> void:
 	lock_btn.text = Loc.t("type_lock")
 	lock_btn.pressed.connect(func(): settings_changed.emit({"type_lock": true}))
 	settings_box.add_child(lock_btn)
+
+func _refresh_quick(role: String) -> void:
+	if quick_box == null or role == _quick_role:
+		return
+	_quick_role = role
+	for child in quick_box.get_children():
+		child.queue_free()
+	var phrases: Array = ["qc_police", "qc_go", "qc_help", "qc_fake", "qc_carry"]
+	if role == "guard":
+		phrases = ["qc_suspect", "qc_backup", "qc_booking", "qc_search", "qc_clear"]
+	for phrase in phrases:
+		var qb := Button.new()
+		qb.text = Loc.t(str(phrase))
+		qb.custom_minimum_size = Vector2(0, 28)
+		var key: String = str(phrase)
+		qb.pressed.connect(func(): quickchat.emit(key))
+		quick_box.add_child(qb)
 
 func _refresh_slots(snap: Dictionary, role: String) -> void:
 	for c in slots.get_children():

@@ -14,4 +14,4 @@ Each crowd type and the police uniform load from one file. Replace a file to dro
 | Young woman | `res://assets/models/characters/young_woman.glb` |
 | Police | `res://assets/models/characters/police.glb` |
 
-The files currently in this folder are original placeholders. Police are a player role only. They are never a thief disguise, and the crowd does not include decorative police.
+Players and crowd NPCs of the same type load the same file, so they look identical. Police are a player role only. They are never a thief disguise, and the crowd does not include decorative police.

@@ -13,3 +13,7 @@ __pycache__/
 *.pyc
 .DS_Store
 tools/__pycache__/
+assets/models/characters/*_albedo.jpg
+assets/models/characters/*_albedo.jpg.import
+assets/models/props/*_albedo.jpg
+assets/models/props/*_albedo.jpg.import

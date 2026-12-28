@@ -16,6 +16,7 @@ func _init() -> void:
 	_test_movement_authority()
 	_test_disconnect_online_is_ghost()
 	_test_timeout_police_win()
+	_test_quickchat_roles()
 	if failures == 0:
 		print("ALL TESTS PASSED")
 		quit(0)
@@ -309,3 +310,20 @@ func _test_timeout_police_win() -> void:
 	sim.time_left = 0.01
 	sim.tick_sim(0.05)
 	_assert(sim.phase == "results" and sim.winner == "guards", "timeout is a police win")
+
+func _test_quickchat_roles() -> void:
+	var sim := _playing(19)
+	_force_roles(sim, 1, 2)
+	sim.apply_action(2, "quickchat", "qc_police")
+	_assert(str(sim.players[2].speech) != "qc_police", "police cannot send thief quick chat")
+	sim.apply_action(2, "quickchat", "qc_suspect")
+	_assert(str(sim.players[2].speech) == "qc_suspect", "police can send suspect spotted")
+	sim.apply_action(1, "quickchat", "qc_suspect")
+	_assert(str(sim.players[1].speech) != "qc_suspect", "thief cannot send police quick chat")
+	sim.apply_action(1, "quickchat", "qc_police")
+	_assert(str(sim.players[1].speech) == "qc_police", "thief can warn that police are near")
+	var en: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://i18n/en.json"))
+	var mn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://i18n/mn.json"))
+	for key in ["qc_police", "qc_go", "qc_help", "qc_fake", "qc_carry", "qc_suspect", "qc_backup", "qc_booking", "qc_search", "qc_clear"]:
+		_assert(en.has(key) and mn.has(key), "quick chat translated: %s" % key)
+		_assert(str(mn[key]) != str(en[key]), "Mongolian quick chat differs: %s" % key)

@@ -29,6 +29,8 @@ var ui_layer: CanvasLayer
 var preview_world: FestivalWorld
 var shot_path: String = ""
 var shot_wait: float = 0.0
+var shot_ready_ms: int = 0
+var shot_boot_ms: int = 0
 
 func _ready() -> void:
 	font = load("res://assets/fonts/NotoSans-Regular.ttf")
@@ -52,9 +54,16 @@ func _ready() -> void:
 		_on_solo()
 		if world and args.get("closeup", false):
 			world.closeup = true
+		if world and args.get("wide", false):
+			world.wide_shot = true
+			world.sync_snapshot(last_snap)
+			if hud:
+				hud.visible = false
 		if args.has("shot"):
 			shot_path = str(args.shot)
-			shot_wait = 8.5
+			shot_wait = 8.0
+			shot_boot_ms = Time.get_ticks_msec()
+			print("SHOTWAIT ", shot_path)
 		return
 	if args.get("client", false):
 		autoplay = bool(args.get("autoplay", false))
@@ -66,10 +75,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if shot_path != "" and in_match:
-		shot_wait -= delta
-		if shot_wait <= 0.0:
+		var playing := str(last_snap.get("phase", "")) == "playing"
+		if playing and shot_ready_ms == 0:
+			shot_ready_ms = Time.get_ticks_msec()
+		var waited := shot_ready_ms > 0 and Time.get_ticks_msec() - shot_ready_ms >= 8000
+		var timed_out := shot_boot_ms > 0 and Time.get_ticks_msec() - shot_boot_ms >= 28000
+		if waited or timed_out:
 			var path := shot_path
 			shot_path = ""
+			print("SHOTBEGIN ", path)
 			_save_shot(path)
 	if client == null or not in_match:
 		return
@@ -109,10 +123,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			world.cam_yaw = look_yaw
 
 func _save_shot(path: String) -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	img.save_png(path)
-	print("SHOT ", path)
+	if img:
+		img.save_png(path)
+		print("SHOT ", path, " ", img.get_width(), "x", img.get_height())
+	print("SHOTREADY ", path)
+	# Keep the window open briefly so an external grab can catch the drawn frame.
+	await get_tree().create_timer(4.0).timeout
 	get_tree().quit()
 
 func _start_dedicated(args: Dictionary) -> void:
@@ -378,7 +399,7 @@ func _on_welcome(_id: int, _room: String) -> void:
 		client.send_settings({"map": chosen_map})
 	if autoplay or (client and last_snap.get("phase", "waiting") == "waiting"):
 		client.send_ready(true)
-		if autoplay:
+		if autoplay or shot_path != "":
 			client.send_start()
 
 func _on_snap(data: Dictionary) -> void:
@@ -572,6 +593,8 @@ func _parse_args() -> Dictionary:
 			out["demo_solo"] = true
 		elif a == "--closeup":
 			out["closeup"] = true
+		elif a == "--wide":
+			out["wide"] = true
 		elif a == "--lang" and i + 1 < args.size():
 			out["lang"] = args[i + 1]
 			i += 1
