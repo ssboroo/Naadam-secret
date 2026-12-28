@@ -29,11 +29,17 @@ func start(listen_port: int, lobby: String = "", is_dedicated: bool = false) -> 
 	print("Naadam game server listening on ws://0.0.0.0:%d" % port)
 	return OK
 
-func ensure_room(code: String, is_public: bool = false, practice: bool = false) -> void:
+func ensure_room(code: String, is_public: bool = false, practice: bool = false, map_id: String = "stadium") -> void:
 	if _rooms.has(code):
 		return
 	var sim := MatchSim.new(randi())
 	sim.practice = practice
+	sim.apply_settings(0, {"map": map_id})
+	if practice:
+		var args := OS.get_cmdline_user_args()
+		for i in args.size():
+			if str(args[i]) == "--role" and i + 1 < args.size():
+				sim.forced_role = str(args[i + 1])
 	_rooms[code] = {
 		"code": code,
 		"public": is_public,
@@ -88,9 +94,11 @@ func _handle_message(ws: WebSocketPeer, msg: Dictionary) -> void:
 	var sim: MatchSim = room.sim
 	match kind:
 		"input":
-			sim.set_input(peer.id, float(msg.get("mx", 0)), float(msg.get("mz", 0)), bool(msg.get("sprint", false)))
+			sim.set_input(peer.id, float(msg.get("mx", 0)), float(msg.get("mz", 0)), bool(msg.get("sprint", false)), float(msg.get("yaw", 0)))
 		"action":
 			sim.apply_action(peer.id, str(msg.get("a", "")), msg.get("target", null))
+		"settings":
+			sim.apply_settings(peer.id, msg)
 		"ready":
 			sim.set_ready(peer.id, bool(msg.get("ready", true)))
 			if sim.phase == "waiting" and (sim.practice or sim.all_ready()):
@@ -102,7 +110,12 @@ func _handle_message(ws: WebSocketPeer, msg: Dictionary) -> void:
 					_fill_bots(sim)
 				sim.start_round()
 		"chat":
-			sim.add_chat(peer.id, str(msg.get("msg", "")))
+			var channel := str(msg.get("channel", "proximity"))
+			if channel == "proximity" and sim.players.has(peer.id) and sim.players[peer.id].role == "guard" and str(msg.get("msg", "")).begins_with("/r "):
+				channel = "radio"
+				msg.msg = str(msg.msg).substr(3)
+			for delivery in sim.add_chat(peer.id, str(msg.get("msg", "")), channel):
+				_send_to_player(room, int(delivery.peer), {"t": "chat", "actor": delivery.actor, "msg": delivery.msg, "channel": delivery.channel})
 		"again":
 			sim.phase = "waiting"
 			sim.winner = ""
@@ -116,7 +129,7 @@ func _hello(ws: WebSocketPeer, msg: Dictionary) -> void:
 	var code := str(msg.get("room", "LOCAL")).to_upper()
 	var nickname := str(msg.get("name", "Visitor"))
 	var practice := bool(msg.get("practice", false))
-	ensure_room(code, bool(msg.get("public", false)), practice)
+	ensure_room(code, bool(msg.get("public", false)), practice, str(msg.get("map", "stadium")))
 	var room: Dictionary = _rooms[code]
 	if room.peers.size() >= Protocol.MAX_PLAYERS:
 		_send(ws, {"t": "error", "code": "room_full"})
@@ -160,10 +173,14 @@ func _tick_rooms(dt: float) -> void:
 		if autostart and sim.phase == "waiting" and _human_count(room) >= 2:
 			sim.start_round()
 		sim.tick_sim(dt)
-		for ev in sim.events:
-			_broadcast(room, {"t": "event", "event": ev})
-			if str(ev.get("e", "")) == "craft_start":
-				_send_to_player(room, int(ev.id), {"t": "craft", "treasure": ev.treasure})
+		for ws in room.peers:
+			if not _peers.has(ws):
+				continue
+			var viewer_id := int(_peers[ws].id)
+			for ev in sim.events_for(viewer_id):
+				_send(ws, {"t": "event", "event": ev})
+				if str(ev.get("e", "")) == "craft_start":
+					_send(ws, {"t": "craft", "treasure": ev.get("treasure", ""), "pattern": ev.get("pattern", []), "easy": ev.get("easy", true)})
 		_broadcast_room(room)
 		if sim.phase == "assign":
 			for p in sim.players.values():
@@ -177,7 +194,10 @@ func _broadcast_room(room: Dictionary) -> void:
 			continue
 		var peer: Dictionary = _peers[ws]
 		_send(ws, sim.snapshot_for(peer.id))
-		_send(ws, {"t": "lobby", "phase": sim.phase, "players": _lobby_players(sim), "code": room.code})
+		var lobby_msg := {"t": "lobby", "phase": sim.phase, "code": room.code, "map": sim.map_id}
+		if sim.phase == "waiting" or sim.phase == "results":
+			lobby_msg["players"] = sim.lobby_rows()
+		_send(ws, lobby_msg)
 
 func _lobby_players(sim: MatchSim) -> Array:
 	var rows: Array = []
@@ -206,7 +226,7 @@ func _drop_peer(ws: WebSocketPeer) -> void:
 		var room: Dictionary = _rooms[peer.room]
 		room.peers.erase(ws)
 		room.sim.remove_player(peer.id)
-		_broadcast(room, {"t": "event", "event": {"e": "disconnect", "id": peer.id}})
+		_broadcast(room, {"t": "event", "event": {"e": "disconnect"}})
 	_peers.erase(ws)
 
 func _register_lobby() -> void:
@@ -221,5 +241,6 @@ func room_list() -> Array:
 			"public": room.public,
 			"players": room.sim.players.size(),
 			"phase": room.sim.phase,
+			"map": room.sim.map_id,
 		})
 	return rows

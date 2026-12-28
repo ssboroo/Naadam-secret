@@ -31,6 +31,7 @@ def _public_room(room: dict) -> dict:
         "public": room["public"],
         "players": room["players"],
         "host": room["host_name"],
+        "map": room.get("map", "stadium"),
         "ws": f"ws://{GAME['host']}:{GAME['port']}",
     }
 
@@ -50,6 +51,7 @@ async def create_room(request: web.Request) -> web.Response:
     data = await request.json()
     nickname = str(data.get("nickname", "Visitor"))[:18]
     public = bool(data.get("public", False))
+    map_id = str(data.get("map", "stadium"))
     code = _code()
     token = "".join(random.choice(string.ascii_letters + string.digits) for _ in range(16))
     ROOMS[code] = {
@@ -57,6 +59,7 @@ async def create_room(request: web.Request) -> web.Response:
         "public": public,
         "players": 1,
         "host_name": nickname,
+        "map": map_id,
         "created": time.time(),
         "tokens": {token: nickname},
     }

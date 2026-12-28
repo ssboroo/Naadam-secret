@@ -6,7 +6,8 @@ signal snapshot(data: Dictionary)
 signal lobby_state(data: Dictionary)
 signal role_assigned(data: Dictionary)
 signal game_event(data: Dictionary)
-signal craft_requested(treasure: String)
+signal craft_requested(data: Dictionary)
+signal chat_heard(data: Dictionary)
 signal failed(reason: String)
 signal closed
 
@@ -31,8 +32,8 @@ func close() -> void:
 	_ws.close()
 	connected = false
 
-func send_input(mx: float, mz: float, sprint: bool) -> void:
-	_send({"t": "input", "mx": mx, "mz": mz, "sprint": sprint})
+func send_input(mx: float, mz: float, sprint: bool, yaw: float = 0.0) -> void:
+	_send({"t": "input", "mx": mx, "mz": mz, "sprint": sprint, "yaw": yaw})
 
 func send_action(action: String, target: Variant = null) -> void:
 	var msg := {"t": "action", "a": action}
@@ -46,8 +47,14 @@ func send_ready(ready: bool = true) -> void:
 func send_start() -> void:
 	_send({"t": "start"})
 
-func send_chat(text: String) -> void:
-	_send({"t": "chat", "msg": text})
+func send_chat(text: String, channel: String = "proximity") -> void:
+	_send({"t": "chat", "msg": text, "channel": channel})
+
+func send_settings(settings: Dictionary) -> void:
+	var msg := {"t": "settings"}
+	for key in settings.keys():
+		msg[key] = settings[key]
+	_send(msg)
 
 func send_again() -> void:
 	_send({"t": "again"})
@@ -87,7 +94,9 @@ func _handle(msg: Dictionary) -> void:
 		"event":
 			game_event.emit(msg.get("event", {}))
 		"craft":
-			craft_requested.emit(str(msg.get("treasure", "")))
+			craft_requested.emit(msg)
+		"chat":
+			chat_heard.emit(msg)
 		"error":
 			failed.emit(str(msg.get("code", "connection_failed")))
 

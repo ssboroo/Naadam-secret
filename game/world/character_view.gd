@@ -2,41 +2,36 @@ class_name CharacterView
 extends Node3D
 
 var actor_id: int = 0
-var is_npc: bool = false
+var type_id: String = ""
 var _model: Node3D
 var _anim: AnimationPlayer
-var _label: Label3D
-var _state: String = "idle"
+var _speech: Label3D
+var _emote: Label3D
 var _ally_marker: MeshInstance3D
-var _hat: Node3D
-var _skel: Skeleton3D
+var _puff: MeshInstance3D
+var _carry: MeshInstance3D
+var _state: String = ""
+var _bob: float = 0.0
 
-func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_clothes: bool = true) -> void:
+func setup(id: int, crowd_type: String) -> void:
 	actor_id = id
-	is_npc = npc
-	_model = AssetLib.instantiate_model(AssetLib.body_path(body))
-	_model.scale = Vector3.ONE
+	type_id = crowd_type
+	_model = AssetLib.instantiate_model(AssetLib.character_path(crowd_type))
 	add_child(_model)
-	_hide_fantasy_gear(_model)
-	_recolor_body(_model, deel)
-	_keep_face_visible(_model)
-	_skel = _find_skel(_model)
+	_limit_shadows(_model)
+	_enable_lod(_model)
 	_anim = _find_anim(_model)
-	if visitor_clothes:
-		_attach_clothing(deel, hat_index)
-	_label = Label3D.new()
-	_label.position = Vector3(0, 2.15, 0)
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.font_size = 42
-	_label.modulate = Color(1, 1, 1)
-	_label.outline_size = 8
-	add_child(_label)
+	_loop_clips()
+	_speech = _label3d(2.15, Color(1, 1, 1))
+	_emote = _label3d(2.45, Color(1.0, 0.9, 0.4))
+	add_child(_speech)
+	add_child(_emote)
 	_ally_marker = MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.12
-	sphere.height = 0.24
+	sphere.radius = 0.1
+	sphere.height = 0.2
 	_ally_marker.mesh = sphere
-	_ally_marker.position = Vector3(0, 2.35, 0)
+	_ally_marker.position = Vector3(0, 2.05, 0)
 	_ally_marker.visible = false
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.95, 0.82, 0.2)
@@ -44,211 +39,140 @@ func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_c
 	mat.emission = Color(0.95, 0.75, 0.15)
 	_ally_marker.material_override = mat
 	add_child(_ally_marker)
+	_puff = MeshInstance3D.new()
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 0.55
+	puff_mesh.height = 1.1
+	_puff.mesh = puff_mesh
+	_puff.position = Vector3(0, 0.8, 0)
+	_puff.visible = false
+	var puff_mat := StandardMaterial3D.new()
+	puff_mat.albedo_color = Color(0.85, 0.78, 0.62, 0.55)
+	puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_puff.material_override = puff_mat
+	add_child(_puff)
+	_carry = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.28, 0.18, 0.38)
+	_carry.mesh = box
+	_carry.position = Vector3(0.28, 0.95, 0.28)
+	_carry.visible = false
+	var carry_mat := StandardMaterial3D.new()
+	carry_mat.albedo_color = Color(0.82, 0.68, 0.28)
+	_carry.material_override = carry_mat
+	add_child(_carry)
 	play_state("idle")
-
-func _place_hat() -> void:
-	if _hat == null or _skel == null:
-		return
-	var bone := _skel.find_bone("head")
-	if bone < 0:
-		bone = _skel.find_bone("Head")
-	if bone < 0:
-		_hat.position = Vector3(0, 1.85, 0)
-		return
-	var pose := _skel.transform * _skel.get_bone_global_pose(bone)
-	# Skeleton is under the model, and the model is a child of this view.
-	_hat.position = _model.position + pose.origin + Vector3(0, 0.18, 0)
-	_hat.rotation = Vector3.ZERO
-
-func set_display_name(text: String) -> void:
-	if _label:
-		_label.text = text
 
 func set_ally(on: bool) -> void:
 	if _ally_marker:
 		_ally_marker.visible = on
 
-func apply_pose(x: float, z: float, yaw: float, moving: bool, sprint: bool, arrested: bool) -> void:
-	global_position = Vector3(x, 0, z)
+func apply_pose(x: float, y: float, z: float, yaw: float, anim: String, carried: bool, puff: bool, carry: String, bundle: bool, emote: String, speech: String) -> void:
+	global_position = Vector3(x, y, z)
 	rotation.y = yaw
-	_place_hat()
-	if arrested:
-		play_state("idle")
-		rotation.x = 0.4
+	rotation.x = 0.35 if carried else 0.0
+	_puff.visible = puff
+	_carry.visible = carry != "" or bundle
+	if bundle:
+		(_carry.mesh as BoxMesh).size = Vector3(0.34, 0.22, 0.28)
+	_emote.text = _emote_text(emote)
+	_speech.text = speech
+	if anim == "walk" or anim == "run":
+		_bob += 0.18 if anim == "walk" else 0.28
+		if _anim == null:
+			_model.position.y = absf(sin(_bob)) * 0.04
 	else:
-		rotation.x = 0.0
-		if moving and sprint:
-			play_state("run")
-		elif moving:
-			play_state("walk")
+		_model.position.y = 0.0
+	var clip := anim
+	if emote != "":
+		clip = emote
+	elif carried:
+		clip = "idle"
+	elif anim == "dance":
+		clip = "cheer"
+	elif anim == "watch" or anim == "serve" or anim == "transform":
+		clip = "idle"
+	play_state(clip)
+
+func _loop_clips() -> void:
+	if _anim == null:
+		return
+	for anim_name in _anim.get_animation_list():
+		var clip := _anim.get_animation(anim_name)
+		if clip == null:
+			continue
+		var key := str(anim_name).to_lower()
+		if key.contains("jump") or key.contains("bow"):
+			clip.loop_mode = Animation.LOOP_NONE
 		else:
-			play_state("idle")
+			clip.loop_mode = Animation.LOOP_LINEAR
 
 func play_state(state: String) -> void:
-	if _anim == null or state == _state:
+	if state == _state:
+		if _anim and not _anim.is_playing() and state != "jump" and state != "bow":
+			_anim.play(_anim.current_animation)
 		return
 	_state = state
-	var candidates: Array = []
-	match state:
-		"walk":
-			candidates = ["Walking_A", "Walking_B", "Walk"]
-		"run":
-			candidates = ["Running_A", "Running_B", "Run"]
-		_:
-			candidates = ["Idle", "Unarmed_Idle"]
-	for name in candidates:
-		if _anim.has_animation(name):
-			_anim.play(name)
-			return
-	# Some imports prefix the armature name.
-	for anim_name in _anim.get_animation_list():
-		for name in candidates:
-			if str(anim_name).ends_with(name) or str(anim_name).contains(name):
+	if _anim == null:
+		return
+	var candidates: Array = [state, "idle"]
+	if state == "walk":
+		candidates = ["walk", "idle"]
+	elif state == "run":
+		candidates = ["run", "walk", "idle"]
+	elif state == "jump":
+		candidates = ["jump", "idle"]
+	elif state == "carry":
+		candidates = ["carry", "idle"]
+	elif state == "wave" or state == "cheer" or state == "bow":
+		candidates = [state, "idle"]
+	for want in candidates:
+		for anim_name in _anim.get_animation_list():
+			var key := str(anim_name).to_lower()
+			if key == str(want) or key.begins_with(str(want) + "_") or key.contains(str(want)):
 				_anim.play(anim_name)
 				return
 
-func _attach_clothing(deel: Array, hat_index: int) -> void:
-	var skel := _find_skel(_model)
-	var color := Color(float(deel[0]), float(deel[1]), float(deel[2]))
-	var deel_node := AssetLib.instantiate_model("res://assets/models/original/deel.glb")
-	_dress(deel_node, color)
-	var hat_node := AssetLib.instantiate_model("res://assets/models/original/hat.glb")
-	if skel:
-		var chest := BoneAttachment3D.new()
-		chest.bone_name = "chest" if skel.find_bone("chest") >= 0 else "Hips"
-		skel.add_child(chest)
-		deel_node.scale = Vector3.ONE * 1.02
-		deel_node.position = Vector3(0, -0.74, 0)
-		chest.add_child(deel_node)
-		_attach_sleeve(skel, "upperarm.l", color, true)
-		_attach_sleeve(skel, "upperarm.r", color, false)
-		_attach_boot(skel, "foot.l")
-		_attach_boot(skel, "foot.r")
-		# Keep the hat in character space and follow the head bone each frame.
-		# BoneAttachment3D stayed at the origin on this rig, which hid the hats.
-		hat_node.scale = Vector3.ONE * 1.35
-		var hat_colors := [Color(0.62, 0.16, 0.14), Color(0.14, 0.28, 0.58), Color(0.16, 0.42, 0.24), Color(0.42, 0.24, 0.12)]
-		_tint(hat_node, hat_colors[hat_index % hat_colors.size()])
-		add_child(hat_node)
-		_hat = hat_node
-		_place_hat()
-	else:
-		deel_node.position = Vector3(0, 0.7, 0)
-		hat_node.position = Vector3(0, 1.7, 0)
-		add_child(deel_node)
-		add_child(hat_node)
+func _emote_text(emote: String) -> String:
+	match emote:
+		"wave":
+			return "✦"
+		"cheer":
+			return "✪"
+		"bow":
+			return "↓"
+		_:
+			return ""
 
-func _hide_fantasy_gear(node: Node) -> void:
-	var label := str(node.name).to_lower()
-	var gear := ["sword", "shield", "axe", "cape", "helmet", "hat", "wand", "staff", "spellbook", "knife", "crossbow", "mug", "throwable", "badge", "quiver", "arrow"]
-	for token in gear:
-		if label.contains(token):
-			if node is Node3D:
-				(node as Node3D).visible = false
-			return
+func _label3d(height: float, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.position = Vector3(0, height, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 36
+	label.modulate = color
+	label.outline_size = 8
+	label.text = ""
+	return label
+
+func _enable_lod(node: Node) -> void:
+	if node is GeometryInstance3D:
+		var geo := node as GeometryInstance3D
+		geo.lod_bias = 0.55 if OS.has_feature("mobile") else 1.6
+		geo.extra_cull_margin = 0.4
 	for child in node.get_children():
-		_hide_fantasy_gear(child)
+		_enable_lod(child)
 
-func _recolor_body(node: Node, deel: Array) -> void:
-	var tint := Color(float(deel[0]), float(deel[1]), float(deel[2]))
-	var label := str(node.name).to_lower()
-	if node is MeshInstance3D and (node as MeshInstance3D).visible and not label.contains("head"):
-		var mesh := node as MeshInstance3D
-		var src: Material = mesh.get_active_material(0)
-		var mat: StandardMaterial3D
-		if src is StandardMaterial3D:
-			mat = (src as StandardMaterial3D).duplicate()
-		else:
-			mat = StandardMaterial3D.new()
-		mat.albedo_color = tint.lerp(Color(1, 1, 1), 0.42)
-		mesh.material_override = mat
+func _limit_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
-		if child is Node3D and not (child as Node3D).visible:
-			continue
-		_recolor_body(child, deel)
-
-func _keep_face_visible(node: Node) -> void:
-	if node is MeshInstance3D and str(node.name).to_lower().contains("head"):
-		var mesh := node as MeshInstance3D
-		mesh.material_override = null
-	for child in node.get_children():
-		_keep_face_visible(child)
-
-func _attach_sleeve(skel: Skeleton3D, bone: String, color: Color, left: bool) -> void:
-	if skel.find_bone(bone) < 0:
-		return
-	var attach := BoneAttachment3D.new()
-	attach.bone_name = bone
-	skel.add_child(attach)
-	var sleeve := AssetLib.instantiate_model("res://assets/models/original/deel_sleeve.glb")
-	_dress(sleeve, color)
-	sleeve.scale = Vector3.ONE * 1.05
-	sleeve.rotation_degrees = Vector3(0, 0, 180 if left else 0)
-	sleeve.position = Vector3(-0.02 if left else 0.02, 0, 0)
-	attach.add_child(sleeve)
-
-func _tint_named(node: Node, color: Color, names: Array) -> void:
-	var label := str(node.name).to_lower()
-	var match_name := false
-	for n in names:
-		if label.contains(str(n)):
-			match_name = true
-	if match_name:
-		_tint(node, color)
-		return
-	for child in node.get_children():
-		_tint_named(child, color, names)
-
-func _attach_boot(skel: Skeleton3D, bone: String) -> void:
-	if skel.find_bone(bone) < 0:
-		return
-	var attach := BoneAttachment3D.new()
-	attach.bone_name = bone
-	skel.add_child(attach)
-	var boot := AssetLib.instantiate_model("res://assets/models/original/boot.glb")
-	boot.scale = Vector3.ONE * 1.05
-	attach.add_child(boot)
-
-func _dress(node: Node, color: Color) -> void:
-	if node is MeshInstance3D:
-		var mesh := node as MeshInstance3D
-		var src: Material = mesh.get_active_material(0)
-		var mat: StandardMaterial3D
-		if src is StandardMaterial3D:
-			mat = (src as StandardMaterial3D).duplicate()
-		else:
-			mat = StandardMaterial3D.new()
-		# Keep the woven pattern, then shift it toward this visitor's deel color.
-		mat.albedo_color = color.lerp(Color(1, 1, 1), 0.28)
-		mat.roughness = 0.68
-		mesh.material_override = mat
-	for child in node.get_children():
-		_dress(child, color)
-
-func _tint(node: Node, color: Color) -> void:
-	if node is MeshInstance3D:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.7
-		(node as MeshInstance3D).material_override = mat
-	for child in node.get_children():
-		_tint(child, color)
+		_limit_shadows(child)
 
 func _find_anim(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
 		return node
 	for child in node.get_children():
 		var found := _find_anim(child)
-		if found:
-			return found
-	return null
-
-func _find_skel(node: Node) -> Skeleton3D:
-	if node is Skeleton3D:
-		return node
-	for child in node.get_children():
-		var found := _find_skel(child)
 		if found:
 			return found
 	return null
