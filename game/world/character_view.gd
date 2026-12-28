@@ -157,7 +157,7 @@ func _label3d(height: float, color: Color) -> Label3D:
 func _enable_lod(node: Node) -> void:
 	if node is GeometryInstance3D:
 		var geo := node as GeometryInstance3D
-		geo.lod_bias = 0.45 if OS.has_feature("mobile") else 0.7
+		geo.lod_bias = 0.55 if OS.has_feature("mobile") else 1.6
 		geo.extra_cull_margin = 0.4
 	for child in node.get_children():
 		_enable_lod(child)

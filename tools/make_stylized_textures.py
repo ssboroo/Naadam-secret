@@ -13,33 +13,33 @@ os.makedirs(OUT, exist_ok=True)
 
 def grass():
     rng = random.Random(4)
-    img = Image.new("RGB", (512, 512), (86, 176, 62))
+    img = Image.new("RGB", (512, 512), (90, 153, 75))
     draw = ImageDraw.Draw(img)
-    for _ in range(90):
+    for _ in range(70):
         x = rng.randint(-20, 512)
         y = rng.randint(-20, 512)
-        w = rng.randint(40, 120)
-        h = rng.randint(28, 90)
-        color = rng.choice([(98, 190, 70), (74, 164, 54), (110, 198, 78), (68, 154, 52)])
+        w = rng.randint(36, 96)
+        h = rng.randint(24, 70)
+        color = rng.choice([(107, 168, 88), (90, 153, 75), (98, 160, 80), (82, 142, 68), (112, 172, 92)])
         draw.ellipse((x, y, x + w, y + h), fill=color)
-    for _ in range(40):
+    for _ in range(14):
         x = rng.randint(0, 500)
         y = rng.randint(0, 500)
-        draw.ellipse((x, y, x + 6, y + 6), fill=rng.choice([(244, 214, 72), (236, 96, 92), (250, 250, 245)]))
+        draw.ellipse((x, y, x + 12, y + 8), fill=(176, 150, 104))
     img = img.filter(ImageFilter.SMOOTH)
     img.save(os.path.join(OUT, "steppe.png"))
 
 
 def dirt():
     rng = random.Random(9)
-    img = Image.new("RGB", (512, 512), (214, 164, 92))
+    img = Image.new("RGB", (512, 512), (217, 193, 147))
     draw = ImageDraw.Draw(img)
     for _ in range(70):
         x = rng.randint(-10, 512)
         y = rng.randint(-10, 512)
         w = rng.randint(30, 100)
         h = rng.randint(18, 70)
-        color = rng.choice([(226, 180, 108), (198, 146, 78), (232, 190, 120), (186, 132, 70)])
+        color = rng.choice([(226, 204, 160), (204, 178, 132), (232, 210, 168), (196, 168, 122)])
         draw.ellipse((x, y, x + w, y + h), fill=color)
     img = img.filter(ImageFilter.SMOOTH)
     img.save(os.path.join(OUT, "dirt.png"))

@@ -126,8 +126,8 @@ func _update_camera(snap: Dictionary) -> void:
 	if closeup:
 		desired = target + back * 3.1 + Vector3(0, 1.05, 0)
 	else:
-		desired = target - back * 6.4 + Vector3(0, 2.15, 0)
-		desired.y = maxf(desired.y, 2.05)
+		desired = target - back * 7.2 + Vector3(0, 2.35, 0)
+		desired.y = maxf(desired.y, 2.2)
 	if wide_shot:
 		camera.fov = 50
 		match map_id:
@@ -162,37 +162,40 @@ func _make_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.22, 0.52, 0.98)
-	sky_mat.sky_horizon_color = Color(0.62, 0.84, 1.0)
-	sky_mat.ground_bottom_color = Color(0.42, 0.7, 0.32)
-	sky_mat.ground_horizon_color = Color(0.7, 0.86, 0.98)
-	sky_mat.sun_angle_max = 18.0
-	sky_mat.sky_curve = 0.08
+	sky_mat.sky_top_color = Color(0.42, 0.64, 0.88)
+	sky_mat.sky_horizon_color = Color(0.86, 0.90, 0.92)
+	sky_mat.ground_bottom_color = Color(0.46, 0.58, 0.38)
+	sky_mat.ground_horizon_color = Color(0.78, 0.84, 0.74)
+	sky_mat.sun_angle_max = 22.0
+	sky_mat.sky_curve = 0.10
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.86, 0.92, 1.0)
-	e.ambient_light_energy = 0.78
+	e.ambient_light_color = Color(0.86, 0.80, 0.70)
+	e.ambient_light_energy = 0.36
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
-	e.fog_enabled = false
+	e.tonemap_exposure = 0.82
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.74, 0.82, 0.88)
+	e.fog_density = 0.0014
+	e.fog_aerial_perspective = 0.28
 	e.glow_enabled = false
 	e.ssao_enabled = false
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, 32, 0)
-	sun.light_color = Color(1.0, 0.97, 0.9)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-46, 38, 0)
+	sun.light_color = Color(1.0, 0.86, 0.68)
+	sun.light_energy = 1.12
 	sun.shadow_enabled = not OS.has_feature("mobile")
 	sun.shadow_blur = 1.4
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-18, -150, 0)
-	fill.light_color = Color(0.62, 0.78, 1.0)
-	fill.light_energy = 0.32
+	fill.light_color = Color(0.62, 0.74, 0.96)
+	fill.light_energy = 0.34
 	add_child(fill)
 
 func _make_ground() -> void:
@@ -201,11 +204,12 @@ func _make_ground() -> void:
 	plane.size = Vector2(220, 220)
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.86, 0.38)
-	mat.roughness = 0.78
+	mat.albedo_color = Color(0.37, 0.66, 0.31)
+	mat.roughness = 0.82
 	if ResourceLoader.exists("res://assets/textures/steppe.png"):
+		mat.albedo_color = Color(1, 1, 1)
 		mat.albedo_texture = load("res://assets/textures/steppe.png")
-		mat.uv1_scale = Vector3(28, 28, 28)
+		mat.uv1_scale = Vector3(22, 22, 22)
 	ground.material_override = mat
 	add_child(ground)
 	_rolling_rim()
@@ -217,7 +221,7 @@ func _rolling_rim() -> void:
 		Vector3(20, -2.2, -78), Vector3(78, -2.0, 32), Vector3(-76, -2.2, -28),
 	]
 	for i in spots.size():
-		_hill(spots[i], Vector3(20, 8.0 + float(i % 3), 14), Color(0.28, 0.62, 0.3) if i % 2 == 0 else Color(0.32, 0.56, 0.8))
+		_hill(spots[i], Vector3(20, 8.0 + float(i % 3), 14), Color(0.35, 0.55, 0.32) if i % 2 == 0 else Color(0.40, 0.56, 0.70))
 
 func _sty(kind: String) -> String:
 	return "res://assets/models/stylized/%s.glb" % kind
@@ -247,7 +251,7 @@ func _dirt_patch(pos: Vector3, size: Vector2) -> void:
 	mesh.mesh = plane
 	mesh.position = pos
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.93, 0.74, 0.42)
+	mat.albedo_color = Color(0.85, 0.76, 0.58)
 	mat.roughness = 0.82
 	if ResourceLoader.exists("res://assets/textures/dirt.png"):
 		mat.albedo_texture = load("res://assets/textures/dirt.png")
@@ -278,25 +282,32 @@ func _rail_line(from: Vector3, to: Vector3, count: int) -> void:
 
 func _spawn_horse(pos: Vector3, yaw: float, gait: String, wander: bool, rider: bool) -> void:
 	var horse := HorseView.new()
-	var model := AssetLib.instantiate_model("res://assets/models/cc0/quaternius/horse.glb")
+	var horse_path := "res://assets/models/stylized/horse.glb"
+	if not ResourceLoader.exists(horse_path):
+		horse_path = "res://assets/models/cc0/quaternius/horse.glb"
+	var model := AssetLib.instantiate_model(horse_path)
 	horse.add_child(model)
 	horse.position = pos
 	horse.rotation.y = yaw
-	horse.scale = Vector3.ONE * 0.55
+	horse.scale = Vector3.ONE * 0.95
 	add_child(horse)
 	horse.setup(gait, wander)
 	if rider:
 		var person := CharacterView.new()
 		horse.add_child(person)
 		person.setup(0, "horse_trainer")
-		person.scale = Vector3.ONE / 0.55
-		person.position = Vector3(0.0, 1.72 / 0.55, -0.05)
+		person.scale = Vector3.ONE / 0.95
+		person.position = Vector3(0.0, 1.28 / 0.95, 0.05)
 		person.rotation.y = 0.0
 		person.play_state("idle")
 
-func _ger(pos: Vector3, scale: float = 1.0, yaw: float = 0.0) -> void:
+func _ger(pos: Vector3, scale: float = 1.0, yaw: float = INF) -> void:
 	ger_spots.append(pos)
-	_place(_sty("ger"), pos, scale, yaw)
+	var face := yaw
+	if face == INF:
+		# Door sits on local +Z after glTF import, so aim that face toward the camp center.
+		face = atan2(-pos.x, -pos.z)
+	_place(_sty("ger"), pos, scale, face)
 
 func _detention(pos: Vector3) -> void:
 	_ger(pos, 1.0)
@@ -311,12 +322,15 @@ func _dress_market(spots: Array) -> void:
 
 func _build_stadium() -> void:
 	_place(_sty("stadium"), Vector3.ZERO, 1.0)
+	_place(_sty("arch"), Vector3(0, 0, -32), 1.15, PI)
 	_dirt_patch(Vector3(0, 0.03, 0), Vector2(16, 16))
 	_place(_sty("ring"), Vector3.ZERO, 1.0)
-	_ger(Vector3(-18, 0, 14), 1.05, 0.4)
-	_ger(Vector3(18, 0, 14), 1.05, -0.3)
-	_ger(Vector3(-20, 0, -6), 1.0, 0.8)
-	_ger(Vector3(20, 0, 4), 1.0, -0.6)
+	_ger(Vector3(-18, 0, 14), 1.12)
+	_ger(Vector3(18, 0, 14), 1.12)
+	_ger(Vector3(-20, 0, -6), 1.06)
+	_ger(Vector3(20, 0, 4), 1.06)
+	_ger(Vector3(-12, 0, 20), 1.0)
+	_ger(Vector3(12, 0, 20), 1.0)
 	_detention(Vector3(18, 0, -22))
 	_place(_sty("crate"), Vector3(18, 0, -16), 1.0)
 	_place(_sty("crate"), Vector3(-18, 0, 16), 1.0, 0.4)
@@ -334,11 +348,16 @@ func _build_stadium() -> void:
 	_place("res://assets/models/original/escape_gate.glb", Vector3(-22, 0, -24), 1.0, 0.5)
 
 func _build_horse_race() -> void:
-	_dirt_patch(Vector3(0, 0.03, 0), Vector2(16, 72))
-	_dirt_patch(Vector3(-12, 0.025, 0), Vector2(4, 64))
-	_dirt_patch(Vector3(12, 0.025, 0), Vector2(4, 64))
-	_rail_line(Vector3(-8.2, 0, -30), Vector3(-8.2, 0, 30), 16)
-	_rail_line(Vector3(8.2, 0, -30), Vector3(8.2, 0, 30), 16)
+	# Curved dirt oval with rails. The straight lanes stay inside the old collision lanes.
+	for i in 28:
+		var ang := float(i) / 28.0 * TAU
+		var pos := Vector3(cos(ang) * 16.0, 0.03, sin(ang) * 26.0)
+		_dirt_patch(pos, Vector2(9.2, 9.2))
+		var outward := Vector3(cos(ang), 0, sin(ang))
+		_place(_sty("rail"), pos + outward * 4.2, 1.0, ang)
+		_place(_sty("rail"), pos - outward * 4.2, 1.0, ang)
+	_place(_sty("arch"), Vector3(0, 0, -26), 1.2, 0.0)
+	_place(_sty("arch"), Vector3(0, 0, 26), 1.05, PI)
 	_ger(Vector3(-20, 0, 16), 1.05)
 	_ger(Vector3(20, 0, 14), 1.05)
 	_ger(Vector3(-22, 0, -12), 1.0, 0.4)
@@ -351,11 +370,13 @@ func _build_horse_race() -> void:
 	_place(_sty("cart"), Vector3(13, 0, 8), 1.0, -0.8)
 	_bunting_line(Vector3(-16, 0, 22), Vector3(16, 0, 22), 7)
 	_bunting_line(Vector3(-16, 0, -22), Vector3(16, 0, -22), 7)
-	for i in 5:
-		_spawn_horse(Vector3(-1.6, 0, -16 + i * 7.0), 0.0, "gallop", true, true)
-		_spawn_horse(Vector3(1.8, 0, -12 + i * 7.0), PI, "gallop", true, true)
+	for i in 6:
+		var ang := float(i) / 6.0 * TAU
+		_spawn_horse(Vector3(cos(ang) * 16.0, 0, sin(ang) * 26.0), ang + PI * 0.5, "gallop", true, true)
 	_spawn_horse(Vector3(-22, 0, 2), 1.2, "idle", false, false)
 	_spawn_horse(Vector3(22, 0, 0), -1.1, "walk", true, false)
+	_spawn_horse(Vector3(-8, 0, -18), 0.2, "gallop", false, true)
+	_spawn_horse(Vector3(6, 0, -20), -0.3, "walk", false, true)
 	_place("res://assets/models/original/escape_gate.glb", Vector3(28, 0, 26), 1.0)
 
 func _build_countryside() -> void:
@@ -368,6 +389,13 @@ func _build_countryside() -> void:
 	_dirt_patch(Vector3(0, 0.03, 0), Vector2(12, 12))
 	_place(_sty("ring"), Vector3.ZERO, 1.0)
 	_place(_sty("ovoo"), Vector3(0, 0, -28), 1.15)
+	_place(_sty("pine"), Vector3(-8, 0, -26), 1.3)
+	_place(_sty("pine"), Vector3(8, 0, -27), 1.15)
+	_place(_sty("pine"), Vector3(-20, 0, -8), 1.4)
+	_place(_sty("pine"), Vector3(21, 0, -4), 1.25)
+	_place("res://assets/models/original/archery_target.glb", Vector3(-10, 0, 6), 1.0)
+	_place("res://assets/models/original/archery_target.glb", Vector3(-12, 0, 6), 1.0, 0.1)
+	_place(_sty("arch"), Vector3(0, 0, 22), 1.0, PI)
 	_fence_line(Vector3(-14, 0, 20), Vector3(14, 0, 20), 8)
 	_fence_line(Vector3(-18, 0, -18), Vector3(-8, 0, -22), 4)
 	_fence_line(Vector3(8, 0, -22), Vector3(18, 0, -18), 4)
@@ -426,6 +454,6 @@ func _make_hills() -> void:
 		Vector3(62, -3, -88), Vector3(-92, -3, -48), Vector3(90, -3, -42),
 	]
 	for i in peaks.size():
-		var color := Color(0.38, 0.64, 0.86) if i % 2 == 0 else Color(0.34, 0.66, 0.38)
+		var color := Color(0.46, 0.62, 0.74) if i % 2 == 0 else Color(0.38, 0.56, 0.40)
 		_hill(peaks[i], Vector3(22, 9 + float(i % 3) * 1.5, 16), color)
 		_hill(peaks[i] + Vector3(10, 1.5, 4), Vector3(14, 7, 11), color.lightened(0.08))

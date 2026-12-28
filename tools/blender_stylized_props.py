@@ -89,20 +89,43 @@ def export(name):
 
 def build_ger():
     clear()
-    white = mat("felt", (0.96, 0.95, 0.91), 0.7)
-    wood = mat("wood", (0.55, 0.32, 0.16), 0.6)
-    red = mat("band", (0.82, 0.18, 0.2), 0.5)
-    blue = mat("band2", (0.16, 0.38, 0.78), 0.5)
-    gold = mat("gold", (0.92, 0.7, 0.22), 0.45)
-    wall = cyl("wall", (0, 0, 1.15), 2.15, 2.3, white, 32)
-    bevel(wall, 0.03, 2)
-    roof = cyl("roof", (0, 0, 2.42), 2.28, 0.28, white, 32)
-    dome = sphere("dome", (0, 0, 2.55), 2.25, white, (1, 1, 0.55))
-    band = cyl("band", (0, 0, 1.55), 2.18, 0.28, red, 32)
-    band2 = cyl("band2", (0, 0, 1.22), 2.18, 0.12, blue, 32)
-    crown = cyl("crown", (0, 0, 3.35), 0.38, 0.16, gold, 16)
-    door = cube("door", (0, -2.12, 0.95), (0.42, 0.06, 0.85), wood, 0.03)
-    frame = cube("frame", (0, -2.08, 0.98), (0.52, 0.04, 0.95), gold, 0.02)
+    felt = mat("felt", (0.93, 0.88, 0.76), 0.68)
+    felt_shade = mat("panel", (0.86, 0.80, 0.66), 0.7)
+    wood = mat("wood", (0.62, 0.28, 0.12), 0.52)
+    door_red = mat("door", (0.78, 0.18, 0.12), 0.46)
+    red = mat("band", (0.78, 0.16, 0.18), 0.48)
+    blue = mat("band2", (0.16, 0.36, 0.74), 0.48)
+    gold = mat("gold", (0.90, 0.68, 0.22), 0.4)
+    rope = mat("rope", (0.55, 0.38, 0.20), 0.62)
+    wall = cyl("wall", (0, 0, 1.12), 2.15, 2.24, felt, 36)
+    # Felt panel seams.
+    for i in range(12):
+        ang = i / 12.0 * math.tau
+        seam = cube("seam", (math.sin(ang) * 2.14, math.cos(ang) * 2.14, 1.12), (0.025, 0.02, 1.05), felt_shade, 0.004)
+        seam.rotation_euler = (0, 0, ang)
+    roof = bpy.ops.mesh.primitive_cone_add(vertices=36, radius1=2.42, radius2=0.42, depth=1.35, location=(0, 0, 2.85))
+    roof_obj = bpy.context.active_object
+    roof_obj.name = "roof"
+    assign(roof_obj, felt)
+    # Raised toono crown.
+    cyl("toono", (0, 0, 3.58), 0.48, 0.16, gold, 18)
+    cyl("toono_hole", (0, 0, 3.66), 0.28, 0.08, blue, 16)
+    for i in range(8):
+        ang = i / 8.0 * math.tau
+        spoke = cube("spoke", (math.sin(ang) * 0.22, math.cos(ang) * 0.22, 3.62), (0.03, 0.18, 0.025), wood, 0.004)
+        spoke.rotation_euler = (0, 0, ang)
+    cyl("band", (0, 0, 1.72), 2.18, 0.22, red, 36)
+    cyl("band2", (0, 0, 1.42), 2.18, 0.10, blue, 36)
+    cyl("band3", (0, 0, 1.22), 2.18, 0.08, gold, 36)
+    bpy.ops.mesh.primitive_torus_add(major_radius=2.18, minor_radius=0.035, location=(0, 0, 0.55), major_segments=28, minor_segments=8)
+    assign(bpy.context.active_object, rope)
+    bpy.ops.mesh.primitive_torus_add(major_radius=2.18, minor_radius=0.035, location=(0, 0, 1.95), major_segments=28, minor_segments=8)
+    assign(bpy.context.active_object, rope)
+    # Painted haalga facing -Y.
+    cube("frame", (0, -2.16, 0.98), (0.58, 0.06, 1.02), gold, 0.02)
+    cube("door", (0, -2.20, 0.92), (0.46, 0.05, 0.88), door_red, 0.02)
+    cube("door_panel", (0, -2.24, 1.05), (0.28, 0.02, 0.28), wood, 0.01)
+    cube("lintel", (0, -2.18, 1.92), (0.7, 0.05, 0.08), blue, 0.015)
     export("ger")
 
 
@@ -161,17 +184,47 @@ def build_fence():
 
 def build_ovoo():
     clear()
-    stone = mat("stone", (0.72, 0.7, 0.66), 0.7)
-    blue = mat("cloth", (0.2, 0.45, 0.86), 0.5)
+    stone = mat("stone", (0.62, 0.60, 0.56), 0.72)
+    blue = mat("cloth", (0.22, 0.48, 0.88), 0.48)
     wood = mat("wood", (0.5, 0.3, 0.16), 0.55)
-    mound = sphere("mound", (0, 0, 0.35), 1.3, stone, (1.2, 1.2, 0.45))
-    z = 0.7
-    for i, r in enumerate((0.55, 0.42, 0.3, 0.2)):
-        sphere("rock", (0.05 * (i % 2), 0.04 * i, z), r, stone, (1, 1, 0.7))
-        z += r * 0.7
-    cyl("pole", (0, 0, 1.7), 0.05, 1.6, wood, 8)
-    cube("flag", (0.35, 0, 2.25), (0.32, 0.02, 0.18), blue, 0.01)
+    sphere("mound", (0, 0, 0.32), 1.35, stone, (1.25, 1.25, 0.42))
+    z = 0.68
+    for i, r in enumerate((0.58, 0.46, 0.34, 0.24, 0.16)):
+        sphere("rock", (0.06 * (i % 2), 0.03 * i, z), r, stone, (1, 1, 0.72))
+        z += r * 0.62
+    cyl("pole", (0, 0, 1.85), 0.045, 1.7, wood, 8)
+    for i, ang in enumerate((0.2, 1.1, 2.2, 3.4, 4.5, 5.4)):
+        scarf = cube("khadag", (math.sin(ang) * 0.28, math.cos(ang) * 0.28, 2.15 - (i % 3) * 0.12), (0.08, 0.015, 0.42), blue, 0.004)
+        scarf.rotation_euler = (0.15, 0, ang)
     export("ovoo")
+
+
+def build_pine():
+    clear()
+    bark = mat("bark", (0.38, 0.24, 0.14), 0.7)
+    leaf = mat("leaf", (0.22, 0.46, 0.28), 0.62)
+    leaf2 = mat("leaf2", (0.28, 0.54, 0.32), 0.6)
+    cyl("trunk", (0, 0, 0.7), 0.12, 1.4, bark, 8)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.85, radius2=0.05, depth=1.3, location=(0, 0, 1.7))
+    assign(bpy.context.active_object, leaf)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.62, radius2=0.04, depth=1.05, location=(0, 0, 2.35))
+    assign(bpy.context.active_object, leaf2)
+    export("pine")
+
+
+def build_arch():
+    clear()
+    red = mat("red", (0.78, 0.18, 0.16), 0.45)
+    gold = mat("gold", (0.92, 0.70, 0.22), 0.4)
+    white = mat("white", (0.96, 0.94, 0.88), 0.45)
+    blue = mat("blue", (0.16, 0.38, 0.76), 0.45)
+    for x in (-3.2, 3.2):
+        cube("post", (x, 0, 1.7), (0.22, 0.22, 1.7), white, 0.04)
+        cube("base", (x, 0, 0.18), (0.38, 0.38, 0.18), gold, 0.03)
+    cube("beam", (0, 0, 3.45), (3.5, 0.22, 0.22), red, 0.04)
+    cube("beam2", (0, 0, 3.85), (3.7, 0.16, 0.12), gold, 0.03)
+    cube("sign", (0, -0.18, 3.45), (1.3, 0.04, 0.28), blue, 0.02)
+    export("arch")
 
 
 def build_bunting():
@@ -235,54 +288,80 @@ def build_rail():
 
 def build_stadium():
     clear()
-    concrete = mat("concrete", (0.93, 0.9, 0.82), 0.62)
-    colors = [
-        mat("red", (0.86, 0.22, 0.24), 0.5),
-        mat("blue", (0.18, 0.4, 0.82), 0.5),
-        mat("gold", (0.94, 0.72, 0.18), 0.5),
-        mat("green", (0.18, 0.62, 0.4), 0.5),
+    import bmesh
+    concrete = mat("concrete", (0.90, 0.84, 0.72), 0.62)
+    seat_colors = [
+        (0.78, 0.28, 0.24),
+        (0.90, 0.62, 0.22),
+        (0.22, 0.42, 0.70),
+        (0.86, 0.78, 0.58),
     ]
-    white = mat("rail", (0.97, 0.97, 0.95), 0.4)
-    # Oval bowl, open at the south entrance.
-    segments = 36
-    rx, rz = 30.0, 34.0
+    white = mat("rail", (0.96, 0.94, 0.88), 0.4)
+    gold = mat("gold", (0.90, 0.68, 0.22), 0.4)
+    red = mat("arch", (0.76, 0.18, 0.16), 0.45)
+    # Continuous oval bowl. South entrance stays open.
+    segments = 72
+    rx, rz = 28.0, 32.0
+    tiers = 8
+    mesh = bpy.data.meshes.new("bowl")
+    obj = bpy.data.objects.new("bowl", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bm = bmesh.new()
+    rings = []
+    for tier in range(tiers + 1):
+        ring = []
+        radius_x = rx + tier * 1.15
+        radius_z = rz + tier * 1.15
+        height = 0.45 + tier * 0.86
+        for i in range(segments):
+            ang = i / segments * math.tau
+            # South gap.
+            if abs(((ang + math.pi / 2 + math.pi) % math.tau) - math.pi) < 0.22 and tier < 2:
+                ring.append(None)
+                continue
+            ring.append(bm.verts.new((math.cos(ang) * radius_x, math.sin(ang) * radius_z, height)))
+        rings.append(ring)
+    bm.verts.ensure_lookup_table()
+    for tier in range(tiers):
+        for i in range(segments):
+            j = (i + 1) % segments
+            a, b = rings[tier][i], rings[tier][j]
+            c, d = rings[tier + 1][j], rings[tier + 1][i]
+            if None in (a, b, c, d):
+                continue
+            face = bm.faces.new((a, b, c, d))
+            face.material_index = tier % 4
+    # Outer wall.
+    wall_ring = []
     for i in range(segments):
-        a0 = (i / segments) * math.tau
-        # Leave a south gap around -pi/2.
-        if abs(((a0 + math.pi / 2 + math.pi) % math.tau) - math.pi) < 0.28:
+        ang = i / segments * math.tau
+        wall_ring.append(bm.verts.new((math.cos(ang) * (rx + tiers * 1.15), math.sin(ang) * (rz + tiers * 1.15), 0.45 + tiers * 0.86 + 1.2)))
+    for i in range(segments):
+        j = (i + 1) % segments
+        a, b = rings[tiers][i], rings[tiers][j]
+        if a is None or b is None:
             continue
-        x = math.cos(a0) * rx
-        y = math.sin(a0) * rz
-        yaw = a0 + math.pi / 2
-        for tier in range(6):
-            seat = cube(
-                "seat",
-                (x + math.cos(a0) * tier * 1.05, y + math.sin(a0) * tier * 1.05, 0.55 + tier * 0.85),
-                (2.7, 0.62, 0.38),
-                colors[(i + tier) % 4],
-                0.06,
-            )
-            seat.rotation_euler = (0, 0, yaw)
-        wall = cube(
-            "wall",
-            (x + math.cos(a0) * 6.2, y + math.sin(a0) * 6.2, 3.3),
-            (2.8, 0.32, 3.3),
-            concrete,
-            0.05,
-        )
-        wall.rotation_euler = (0, 0, yaw)
-        rail = cube(
-            "rail",
-            (x - math.cos(a0) * 0.7, y - math.sin(a0) * 0.7, 1.15),
-            (2.4, 0.05, 0.05),
-            white,
-            0.01,
-        )
-        rail.rotation_euler = (0, 0, yaw)
-    # Entrance arch at the south gap.
-    arch_l = cube("arch_l", (-4.2, -rz + 0.4, 2.2), (0.35, 0.35, 2.2), white, 0.05)
-    arch_r = cube("arch_r", (4.2, -rz + 0.4, 2.2), (0.35, 0.35, 2.2), white, 0.05)
-    cube("arch_top", (0, -rz + 0.4, 4.4), (4.6, 0.35, 0.28), colors[0], 0.05)
+        wall_face = bm.faces.new((a, b, wall_ring[j], wall_ring[i]))
+        wall_face.material_index = 4
+    bm.to_mesh(mesh)
+    bm.free()
+    for color in seat_colors:
+        mesh.materials.append(mat("seat", color, 0.5))
+    mesh.materials.append(concrete)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    # Inner rail and south arch.
+    for i in range(0, segments, 2):
+        ang = i / segments * math.tau
+        if abs(((ang + math.pi / 2 + math.pi) % math.tau) - math.pi) < 0.24:
+            continue
+        rail = cube("rail", (math.cos(ang) * (rx - 0.6), math.sin(ang) * (rz - 0.6), 1.05), (1.5, 0.05, 0.05), white, 0.01)
+        rail.rotation_euler = (0, 0, ang + math.pi / 2)
+    cube("arch_l", (-5.0, -rz + 0.4, 2.6), (0.38, 0.38, 2.6), white, 0.04)
+    cube("arch_r", (5.0, -rz + 0.4, 2.6), (0.38, 0.38, 2.6), white, 0.04)
+    cube("arch_top", (0, -rz + 0.4, 5.3), (5.5, 0.32, 0.32), red, 0.04)
+    cube("arch_gold", (0, -rz + 0.4, 5.7), (5.8, 0.20, 0.12), gold, 0.02)
+    cube("arch_sign", (0, -rz + 0.15, 5.3), (1.6, 0.05, 0.34), mat("sign", (0.16, 0.36, 0.72), 0.4), 0.02)
     export("stadium")
 
 
@@ -305,6 +384,8 @@ def main():
     build_crate()
     build_fence()
     build_ovoo()
+    build_pine()
+    build_arch()
     build_bunting()
     build_mountain()
     build_cloud()

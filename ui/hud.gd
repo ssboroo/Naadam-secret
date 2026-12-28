@@ -61,6 +61,15 @@ func _chip(fill: Color) -> StyleBoxFlat:
 
 func _layout_hud() -> void:
 	var s := get_viewport_rect().size
+	var role_back := get_node_or_null("RoleBack") as Panel
+	if role_back:
+		var role_w := minf(448.0, maxf(280.0, s.x * 0.42))
+		role_back.position = Vector2(12, 12)
+		role_back.size = Vector2(role_w, 112)
+	if role_label:
+		var role_w2 := minf(424.0, maxf(256.0, s.x * 0.42 - 24.0))
+		role_label.position = Vector2(24, 20)
+		role_label.size = Vector2(role_w2, 96)
 	var timer_back := get_node_or_null("TimerBack") as Panel
 	if timer_back:
 		timer_back.position = Vector2(s.x * 0.5 - 110, 12)
@@ -85,9 +94,13 @@ func _layout_hud() -> void:
 		results_panel.position = Vector2(s.x * 0.5 - 240, s.y * 0.5 - 140)
 		results_panel.size = Vector2(480, 280)
 	if chat_panel:
-		var chat_w := minf(340.0, s.x * 0.38)
-		chat_panel.position = Vector2(s.x - chat_w - 16.0, 86.0)
-		chat_panel.size = Vector2(chat_w, 168.0)
+		var chat_w := minf(236.0, s.x * 0.26)
+		chat_panel.position = Vector2(s.x - chat_w - 14.0, 74.0)
+		chat_panel.size = Vector2(chat_w, 96.0)
+		var chat_back := get_node_or_null("ChatBack") as Panel
+		if chat_back:
+			chat_back.position = chat_panel.position - Vector2(6, 4)
+			chat_back.size = chat_panel.size + Vector2(12, 8)
 	if disguise_panel:
 		disguise_panel.position = Vector2(s.x * 0.5 - 210, s.y * 0.5 - 150)
 	if escape_panel:
@@ -171,13 +184,27 @@ func _build() -> void:
 	add_child(timer_back)
 	add_child(timer_label)
 
+	var role_back := Panel.new()
+	role_back.name = "RoleBack"
+	var role_style := StyleBoxFlat.new()
+	role_style.bg_color = Color(0.12, 0.16, 0.22, 0.42)
+	role_style.set_corner_radius_all(14)
+	role_back.add_theme_stylebox_override("panel", role_style)
+	role_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	role_back.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	role_back.offset_left = 12
+	role_back.offset_top = 12
+	role_back.offset_right = 460
+	role_back.offset_bottom = 124
+	add_child(role_back)
 	role_label = _label(16)
 	role_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	role_label.offset_left = 16
-	role_label.offset_top = 48
-	role_label.offset_right = 420
-	role_label.offset_bottom = 108
+	role_label.offset_left = 24
+	role_label.offset_top = 18
+	role_label.offset_right = 448
+	role_label.offset_bottom = 118
 	role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	role_label.clip_text = true
 	add_child(role_label)
 
 	lobby_label = _label(14)
@@ -203,10 +230,18 @@ func _build() -> void:
 	action_button.pressed.connect(func(): action_pressed.emit())
 	add_child(action_button)
 
+	var chat_back := Panel.new()
+	chat_back.name = "ChatBack"
+	var chat_style := StyleBoxFlat.new()
+	chat_style.bg_color = Color(0.10, 0.14, 0.20, 0.28)
+	chat_style.set_corner_radius_all(12)
+	chat_back.add_theme_stylebox_override("panel", chat_style)
+	chat_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(chat_back)
 	chat_panel = VBoxContainer.new()
 	add_child(chat_panel)
 	chat_box = RichTextLabel.new()
-	chat_box.custom_minimum_size = Vector2(220, 64)
+	chat_box.custom_minimum_size = Vector2(160, 32)
 	chat_box.scroll_following = true
 	chat_panel.add_child(chat_box)
 	var row := HBoxContainer.new()
@@ -217,7 +252,7 @@ func _build() -> void:
 	row.add_child(chat_edit)
 	var send_button := Button.new()
 	send_button.text = Loc.t("send")
-	send_button.custom_minimum_size = Vector2(64, 32)
+	send_button.custom_minimum_size = Vector2(52, 26)
 	send_button.pressed.connect(_send_chat)
 	row.add_child(send_button)
 	chat_edit.text_submitted.connect(func(_t): _send_chat())
@@ -364,7 +399,8 @@ func _refresh_quick(role: String) -> void:
 	for phrase in phrases:
 		var qb := Button.new()
 		qb.text = Loc.t(str(phrase))
-		qb.custom_minimum_size = Vector2(0, 28)
+		qb.custom_minimum_size = Vector2(0, 22)
+		qb.add_theme_font_size_override("font_size", 12)
 		var key: String = str(phrase)
 		qb.pressed.connect(func(): quickchat.emit(key))
 		quick_box.add_child(qb)

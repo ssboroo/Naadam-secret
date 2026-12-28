@@ -18,14 +18,16 @@ func setup(start_gait: String, can_wander: bool) -> void:
 
 func _process(delta: float) -> void:
 	_phase += delta
-	if wander:
-		var step := 1.6 if gait == "gallop" else 0.7
+	if wander and gait == "gallop":
+		var ang := _phase * 0.16 + atan2(_origin.z, _origin.x)
+		position = Vector3(cos(ang) * 16.0, 0.0, sin(ang) * 26.0)
+		rotation.y = ang + PI * 0.5
+	elif wander:
 		position = _origin + Vector3(sin(_phase * 0.35) * 2.4, 0.0, cos(_phase * 0.22) * 3.2)
 		rotation.y = _yaw + sin(_phase * 0.35) * 0.35
 		if _phase > 0.4 and gait == "idle":
 			gait = "walk"
 			_play("walk")
-		step = step
 	elif _anim and not _anim.is_playing():
 		_play(gait)
 

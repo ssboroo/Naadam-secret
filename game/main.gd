@@ -31,6 +31,7 @@ var shot_path: String = ""
 var shot_wait: float = 0.0
 var shot_ready_ms: int = 0
 var shot_boot_ms: int = 0
+var _cast_vp: SubViewport
 
 func _ready() -> void:
 	font = load("res://assets/fonts/NotoSans-Regular.ttf")
@@ -48,7 +49,11 @@ func _ready() -> void:
 	if args.get("dedicated", false):
 		_start_dedicated(args)
 		return
+	if args.has("cast-sheet"):
+		_render_cast_sheet(str(args["cast-sheet"]), str(args.get("cast-mode", "turn")))
+		return
 	if args.get("demo_solo", false):
+		autoplay = bool(args.get("autoplay", false))
 		_build_menu()
 		nick_edit.text = "Nara"
 		_on_solo()
@@ -79,7 +84,7 @@ func _process(delta: float) -> void:
 		if playing and shot_ready_ms == 0:
 			shot_ready_ms = Time.get_ticks_msec()
 		var waited := shot_ready_ms > 0 and Time.get_ticks_msec() - shot_ready_ms >= 8000
-		var timed_out := shot_boot_ms > 0 and Time.get_ticks_msec() - shot_boot_ms >= 28000
+		var timed_out := shot_boot_ms > 0 and Time.get_ticks_msec() - shot_boot_ms >= 180000
 		if waited or timed_out:
 			var path := shot_path
 			shot_path = ""
@@ -121,6 +126,122 @@ func _unhandled_input(event: InputEvent) -> void:
 		look_yaw -= event.relative.x * 0.005
 		if world:
 			world.cam_yaw = look_yaw
+
+func _render_cast_sheet(out_dir: String, mode: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var shot := SubViewport.new()
+	shot.name = "CastShot"
+	shot.size = Vector2i(3600, 1400) if mode != "close" else Vector2i(1400, 1750)
+	shot.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	shot.msaa_3d = Viewport.MSAA_4X
+	shot.positional_shadow_atlas_size = 4096
+	shot.own_world_3d = true
+	add_child(shot)
+	_cast_vp = shot
+	var root := Node3D.new()
+	shot.add_child(root)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.42, 0.64, 0.88)
+	sky_mat.sky_horizon_color = Color(0.86, 0.90, 0.92)
+	sky_mat.ground_bottom_color = Color(0.46, 0.58, 0.38)
+	sky_mat.ground_horizon_color = Color(0.78, 0.84, 0.74)
+	sky_mat.sun_angle_max = 22.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.86, 0.80, 0.70)
+	e.ambient_light_energy = 0.36
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 0.82
+	env.environment = e
+	root.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46, 38, 0)
+	sun.light_color = Color(1.0, 0.86, 0.68)
+	sun.light_energy = 1.12
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-18, -150, 0)
+	fill.light_color = Color(0.62, 0.74, 0.96)
+	fill.light_energy = 0.42
+	root.add_child(fill)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(40, 40)
+	ground.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.40, 0.60, 0.34)
+	mat.roughness = 0.9
+	ground.material_override = mat
+	root.add_child(ground)
+	var names := ["wrestler", "grandfather_blue", "woman_green", "archer", "horse_trainer", "khuushuur_seller", "young_man", "young_woman", "police"]
+	var views: Array[CharacterView] = []
+	for i in names.size():
+		var view := CharacterView.new()
+		root.add_child(view)
+		view.setup(i, names[i])
+		view.play_state("idle")
+		_cast_full_detail(view)
+		views.append(view)
+	var cam := Camera3D.new()
+	cam.current = true
+	root.add_child(cam)
+	if mode == "close":
+		for i in views.size():
+			for j in views.size():
+				views[j].visible = j == i
+			views[i].position = Vector3.ZERO
+			views[i].rotation.y = 0.18
+			cam.fov = 26.0
+			cam.position = Vector3(0.12, 1.52, 1.72)
+			cam.look_at(Vector3(0.0, 1.22, 0.0), Vector3.UP)
+			await _cast_settle()
+			_write_view("%s/close_%d.png" % [out_dir, i])
+	else:
+		for i in views.size():
+			views[i].visible = true
+			views[i].position = Vector3((i - 4) * 1.62, 0, 0)
+		cam.fov = 34.0
+		cam.position = Vector3(0, 1.12, 9.6)
+		cam.look_at(Vector3(0, 0.82, 0), Vector3.UP)
+		for turn in [0.0, PI * 0.5, PI]:
+			for view in views:
+				view.rotation.y = turn
+			await _cast_settle()
+			_write_view("%s/turn_%d.png" % [out_dir, int(round(rad_to_deg(turn)))])
+	print("CASTSHEET DONE ", mode)
+	get_tree().quit()
+
+func _cast_full_detail(node: Node) -> void:
+	if node is GeometryInstance3D:
+		var geo := node as GeometryInstance3D
+		geo.lod_bias = 8.0
+		geo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if node is MeshInstance3D:
+		var mesh := (node as MeshInstance3D).mesh
+		if mesh:
+			for surface in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(surface)
+				if mat is BaseMaterial3D:
+					(mat as BaseMaterial3D).texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for child in node.get_children():
+		_cast_full_detail(child)
+
+func _cast_settle() -> void:
+	for _i in 10:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+
+func _write_view(path: String) -> void:
+	var img := _cast_vp.get_texture().get_image() if _cast_vp else get_viewport().get_texture().get_image()
+	if img:
+		img.save_png(path)
+		print("CAST ", path, " ", img.get_width(), "x", img.get_height())
 
 func _save_shot(path: String) -> void:
 	await get_tree().process_frame
@@ -589,7 +710,7 @@ func _parse_args() -> Dictionary:
 			out["autoplay"] = true
 		elif a == "--practice":
 			out["practice"] = true
-		elif a == "--demo-solo":
+		elif a == "--demo-solo" or a == "--demo_solo":
 			out["demo_solo"] = true
 		elif a == "--closeup":
 			out["closeup"] = true
