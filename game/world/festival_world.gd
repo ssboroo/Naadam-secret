@@ -124,45 +124,59 @@ func _update_camera(snap: Dictionary) -> void:
 	var back := Vector3(sin(yaw), 0, cos(yaw))
 	var desired: Vector3
 	if closeup:
-		desired = Vector3(3.2, 1.7, 7.4)
-		target = Vector3(0.4, 1.25, 1.2)
+		desired = target + back * 3.1 + Vector3(0, 1.15, 0)
 	else:
 		desired = target - back * 5.4 + Vector3(0, 2.35, 0)
 	if camera.global_position == Vector3.ZERO:
 		camera.global_position = desired
 	else:
 		camera.global_position = camera.global_position.lerp(desired, 0.18)
-	camera.look_at(target + Vector3(0, 0.35 if closeup else 0.85, 0), Vector3.UP)
+	camera.look_at(target + Vector3(0, -0.05 if closeup else 0.85, 0), Vector3.UP)
 
 func _make_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.28, 0.55, 0.92)
-	sky_mat.sky_horizon_color = Color(0.98, 0.78, 0.48)
-	sky_mat.ground_bottom_color = Color(0.32, 0.42, 0.22)
-	sky_mat.ground_horizon_color = Color(0.86, 0.72, 0.42)
+	sky_mat.sky_top_color = Color(0.18, 0.46, 0.92)
+	sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96)
+	sky_mat.ground_bottom_color = Color(0.28, 0.42, 0.24)
+	sky_mat.ground_horizon_color = Color(0.55, 0.72, 0.88)
+	sky_mat.sky_curve = 0.12
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.92, 0.82, 0.64)
-	e.ambient_light_energy = 0.85
+	e.ambient_light_color = Color(0.62, 0.74, 0.88)
+	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 0.92
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.86, 0.78, 0.58)
-	e.fog_density = 0.0025
+	e.fog_light_color = Color(0.70, 0.82, 0.94)
+	e.fog_density = 0.0016
 	e.adjustment_enabled = true
-	e.adjustment_saturation = 1.18
-	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = 1.12
+	e.adjustment_contrast = 1.04
+	var phone := OS.has_feature("mobile")
+	e.glow_enabled = not phone
+	e.glow_intensity = 0.25
+	e.ssao_enabled = not phone
+	e.ssao_radius = 1.2
+	e.ssao_intensity = 1.4
 	env.environment = e
 	add_child(env)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-42, 28, 0)
-	_sun.light_color = Color(1.0, 0.93, 0.78)
-	_sun.light_energy = 1.25
+	_sun.light_color = Color(1.0, 0.97, 0.92)
+	_sun.light_energy = 1.05
 	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 48.0 if OS.has_feature("mobile") else 80.0
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-20, -140, 0)
+	fill.light_color = Color(0.55, 0.70, 0.95)
+	fill.light_energy = 0.28
+	fill.shadow_enabled = false
+	add_child(fill)
 	add_child(_sun)
 
 func _make_ground() -> void:
@@ -171,7 +185,7 @@ func _make_ground() -> void:
 	plane.size = Vector2(96, 96)
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.86, 0.48)
+	mat.albedo_color = Color(0.86, 0.94, 0.72)
 	mat.roughness = 0.95
 	if ResourceLoader.exists("res://assets/textures/steppe.png"):
 		mat.albedo_texture = load("res://assets/textures/steppe.png")
@@ -225,13 +239,13 @@ func _scatter_nature() -> void:
 		_place(path, Vector3(cos(ang) * rad, 0, sin(ang) * rad), rng.randf_range(0.9, 1.3), rng.randf() * TAU)
 	for i in 14:
 		_place("res://assets/models/original/steppe_rock.glb", Vector3(rng.randf_range(-34, 34), 0, rng.randf_range(-32, 32)), rng.randf_range(0.7, 1.15), rng.randf() * TAU)
-		_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common.gltf", Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-30, 32)), 1.0)
+		_place("res://assets/models/original/steppe_bush.glb", Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-30, 32)), 1.05)
 		_place("res://assets/models/cc0/quaternius/nature_megakit/Grass_Common_Tall.gltf", Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), 1.15)
 	var hides: Array[Vector3] = [Vector3(-6, 0, 8), Vector3(7, 0, -9), Vector3(-22, 0, 6), Vector3(11, 0, 6)]
 	for hide in hides:
-		_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common_Flowers.gltf", hide, 1.35)
+		_place("res://assets/models/original/steppe_bush.glb", hide, 1.15)
 		_place("res://assets/models/original/steppe_rock.glb", hide + Vector3(1.4, 0, 0.6), 1.0)
-	_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common_Flowers.gltf", Vector3(-10, 0, 18), 1.2)
+	_place("res://assets/models/original/steppe_bush.glb", Vector3(-10, 0, 18), 1.2)
 	_place("res://assets/models/cc0/quaternius/bonfire.glb", Vector3(8, 0, 20), 1.0)
 
 func _make_hills() -> void:
@@ -241,6 +255,9 @@ func _make_hills() -> void:
 	]
 	for i in spots.size():
 		_place("res://assets/models/original/hill.glb", spots[i], 1.0 + (i % 3) * 0.15, i * 0.7)
+	var peaks: Array[Vector3] = [Vector3(-70, -2, 30), Vector3(68, -3, -20), Vector3(-30, -4, 74), Vector3(24, -3, -76)]
+	for i in peaks.size():
+		_place("res://assets/models/original/mountain.glb", peaks[i], 1.3 + i * 0.15, i * 0.8)
 
 func _make_spectators() -> void:
 	for i in 8:

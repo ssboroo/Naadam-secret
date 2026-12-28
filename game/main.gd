@@ -24,6 +24,7 @@ var in_match := false
 var autoplay := false
 var http: HTTPRequest
 var ui_layer: CanvasLayer
+var preview_world: FestivalWorld
 
 func _ready() -> void:
 	font = load("res://assets/fonts/NotoSans-Regular.ttf")
@@ -89,21 +90,25 @@ func _build_menu() -> void:
 	menu = Control.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_layer.add_child(menu)
-	var bg := ColorRect.new()
-	bg.color = Color(0.18, 0.42, 0.28)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	menu.add_child(bg)
-	var band := ColorRect.new()
-	band.color = Color(0.12, 0.28, 0.52)
-	band.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	band.offset_bottom = 150
-	menu.add_child(band)
+	if preview_world:
+		preview_world.queue_free()
+	preview_world = FestivalWorld.new()
+	add_child(preview_world)
+	preview_world.build()
+	preview_world.closeup = false
+	if preview_world.camera:
+		preview_world.camera.global_position = Vector3(8, 4.2, 16)
+		preview_world.camera.look_at(Vector3(0, 1.2, 2), Vector3.UP)
+	var shade := ColorRect.new()
+	shade.color = Color(0.04, 0.08, 0.12, 0.28)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.add_child(shade)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -280
-	panel.offset_right = 280
-	panel.offset_top = -300
-	panel.offset_bottom = 300
+	panel.offset_left = -430
+	panel.offset_right = 70
+	panel.offset_top = -292
+	panel.offset_bottom = 292
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.10, 0.16, 0.24, 0.94), Color(0.92, 0.74, 0.28)))
 	menu.add_child(panel)
 	var v := VBoxContainer.new()
@@ -162,6 +167,9 @@ func _build_menu() -> void:
 func _build_game_layer() -> void:
 	if menu:
 		menu.visible = false
+	if preview_world:
+		preview_world.queue_free()
+		preview_world = null
 	_ensure_ui_layer()
 	world = FestivalWorld.new()
 	add_child(world)
@@ -443,8 +451,10 @@ func _panel_style(fill: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill
 	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 8

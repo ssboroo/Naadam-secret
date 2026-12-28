@@ -8,6 +8,8 @@ var _anim: AnimationPlayer
 var _label: Label3D
 var _state: String = "idle"
 var _ally_marker: MeshInstance3D
+var _hat: Node3D
+var _skel: Skeleton3D
 
 func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_clothes: bool = true) -> void:
 	actor_id = id
@@ -18,6 +20,7 @@ func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_c
 	_hide_fantasy_gear(_model)
 	_recolor_body(_model, deel)
 	_keep_face_visible(_model)
+	_skel = _find_skel(_model)
 	_anim = _find_anim(_model)
 	if visitor_clothes:
 		_attach_clothing(deel, hat_index)
@@ -43,6 +46,20 @@ func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_c
 	add_child(_ally_marker)
 	play_state("idle")
 
+func _place_hat() -> void:
+	if _hat == null or _skel == null:
+		return
+	var bone := _skel.find_bone("head")
+	if bone < 0:
+		bone = _skel.find_bone("Head")
+	if bone < 0:
+		_hat.position = Vector3(0, 1.85, 0)
+		return
+	var pose := _skel.transform * _skel.get_bone_global_pose(bone)
+	# Skeleton is under the model, and the model is a child of this view.
+	_hat.position = _model.position + pose.origin + Vector3(0, 0.18, 0)
+	_hat.rotation = Vector3.ZERO
+
 func set_display_name(text: String) -> void:
 	if _label:
 		_label.text = text
@@ -54,6 +71,7 @@ func set_ally(on: bool) -> void:
 func apply_pose(x: float, z: float, yaw: float, moving: bool, sprint: bool, arrested: bool) -> void:
 	global_position = Vector3(x, 0, z)
 	rotation.y = yaw
+	_place_hat()
 	if arrested:
 		play_state("idle")
 		rotation.x = 0.4
@@ -93,25 +111,27 @@ func _attach_clothing(deel: Array, hat_index: int) -> void:
 	var skel := _find_skel(_model)
 	var color := Color(float(deel[0]), float(deel[1]), float(deel[2]))
 	var deel_node := AssetLib.instantiate_model("res://assets/models/original/deel.glb")
-	_tint(deel_node, color)
+	_dress(deel_node, color)
 	var hat_node := AssetLib.instantiate_model("res://assets/models/original/hat.glb")
-	var hat_colors := [Color(0.16, 0.28, 0.55), Color(0.55, 0.16, 0.16), Color(0.18, 0.38, 0.22), Color(0.35, 0.22, 0.12)]
-	_tint(hat_node, hat_colors[hat_index % hat_colors.size()])
 	if skel:
 		var chest := BoneAttachment3D.new()
 		chest.bone_name = "chest" if skel.find_bone("chest") >= 0 else "Hips"
 		skel.add_child(chest)
-		deel_node.scale = Vector3.ONE * 1.05
-		deel_node.position = Vector3(0, -0.78, 0)
+		deel_node.scale = Vector3.ONE * 1.02
+		deel_node.position = Vector3(0, -0.74, 0)
 		chest.add_child(deel_node)
 		_attach_sleeve(skel, "upperarm.l", color, true)
 		_attach_sleeve(skel, "upperarm.r", color, false)
-		var head := BoneAttachment3D.new()
-		head.bone_name = "head" if skel.find_bone("head") >= 0 else "Head"
-		skel.add_child(head)
-		hat_node.scale = Vector3.ONE * 0.78
-		hat_node.position = Vector3(0, 0.18, 0.0)
-		head.add_child(hat_node)
+		_attach_boot(skel, "foot.l")
+		_attach_boot(skel, "foot.r")
+		# Keep the hat in character space and follow the head bone each frame.
+		# BoneAttachment3D stayed at the origin on this rig, which hid the hats.
+		hat_node.scale = Vector3.ONE * 1.35
+		var hat_colors := [Color(0.62, 0.16, 0.14), Color(0.14, 0.28, 0.58), Color(0.16, 0.42, 0.24), Color(0.42, 0.24, 0.12)]
+		_tint(hat_node, hat_colors[hat_index % hat_colors.size()])
+		add_child(hat_node)
+		_hat = hat_node
+		_place_hat()
 	else:
 		deel_node.position = Vector3(0, 0.7, 0)
 		hat_node.position = Vector3(0, 1.7, 0)
@@ -161,7 +181,7 @@ func _attach_sleeve(skel: Skeleton3D, bone: String, color: Color, left: bool) ->
 	attach.bone_name = bone
 	skel.add_child(attach)
 	var sleeve := AssetLib.instantiate_model("res://assets/models/original/deel_sleeve.glb")
-	_tint(sleeve, color)
+	_dress(sleeve, color)
 	sleeve.scale = Vector3.ONE * 1.05
 	sleeve.rotation_degrees = Vector3(0, 0, 180 if left else 0)
 	sleeve.position = Vector3(-0.02 if left else 0.02, 0, 0)
@@ -178,6 +198,32 @@ func _tint_named(node: Node, color: Color, names: Array) -> void:
 		return
 	for child in node.get_children():
 		_tint_named(child, color, names)
+
+func _attach_boot(skel: Skeleton3D, bone: String) -> void:
+	if skel.find_bone(bone) < 0:
+		return
+	var attach := BoneAttachment3D.new()
+	attach.bone_name = bone
+	skel.add_child(attach)
+	var boot := AssetLib.instantiate_model("res://assets/models/original/boot.glb")
+	boot.scale = Vector3.ONE * 1.05
+	attach.add_child(boot)
+
+func _dress(node: Node, color: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		var src: Material = mesh.get_active_material(0)
+		var mat: StandardMaterial3D
+		if src is StandardMaterial3D:
+			mat = (src as StandardMaterial3D).duplicate()
+		else:
+			mat = StandardMaterial3D.new()
+		# Keep the woven pattern, then shift it toward this visitor's deel color.
+		mat.albedo_color = color.lerp(Color(1, 1, 1), 0.28)
+		mat.roughness = 0.68
+		mesh.material_override = mat
+	for child in node.get_children():
+		_dress(child, color)
 
 func _tint(node: Node, color: Color) -> void:
 	if node is MeshInstance3D:

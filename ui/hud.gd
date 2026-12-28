@@ -20,6 +20,8 @@ var craft_panel: PanelContainer
 var results_panel: PanelContainer
 var results_label: Label
 var action_button: Button
+var chat_panel: VBoxContainer
+var send_button: Button
 var _craft_sequence: Array = []
 var _craft_progress: int = 0
 var _craft_misses: int = 0
@@ -57,6 +59,12 @@ func _layout_hud() -> void:
 	if results_panel:
 		results_panel.position = Vector2(s.x * 0.5 - 220, s.y * 0.5 - 90)
 		results_panel.size = Vector2(440, 180)
+	if chat_panel:
+		var chat_w := minf(260.0, s.x * 0.34)
+		chat_panel.position = Vector2(s.x - chat_w - 16.0, 78.0)
+		chat_panel.size = Vector2(chat_w, 120.0)
+	if chat_box:
+		chat_box.custom_minimum_size = Vector2(minf(240.0, get_viewport_rect().size.x * 0.30), 64)
 
 func refresh_texts() -> void:
 	if action_button:
@@ -142,15 +150,10 @@ func _build() -> void:
 	action_button.add_theme_color_override("font_color", Color(1, 1, 1))
 	add_child(action_button)
 
-	var chat_panel := VBoxContainer.new()
-	chat_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	chat_panel.offset_left = -280
-	chat_panel.offset_right = -16
-	chat_panel.offset_top = 86
-	chat_panel.offset_bottom = 210
+	chat_panel = VBoxContainer.new()
 	add_child(chat_panel)
 	chat_box = RichTextLabel.new()
-	chat_box.custom_minimum_size = Vector2(300, 80)
+	chat_box.custom_minimum_size = Vector2(220, 64)
 	chat_box.scroll_following = true
 	chat_panel.add_child(chat_box)
 	var row := HBoxContainer.new()
@@ -159,10 +162,11 @@ func _build() -> void:
 	chat_edit.placeholder_text = Loc.t("chat")
 	chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(chat_edit)
-	var send := Button.new()
-	send.text = Loc.t("send")
-	send.pressed.connect(_send_chat)
-	row.add_child(send)
+	send_button = Button.new()
+	send_button.text = Loc.t("send")
+	send_button.custom_minimum_size = Vector2(64, 32)
+	send_button.pressed.connect(_send_chat)
+	row.add_child(send_button)
 	chat_edit.text_submitted.connect(func(_t): _send_chat())
 
 	var emotes := HBoxContainer.new()
