@@ -43,6 +43,8 @@ func _ready() -> void:
 		_build_menu()
 		nick_edit.text = "Nara"
 		_on_solo()
+		if world and args.get("closeup", false):
+			world.closeup = true
 		return
 	if args.get("client", false):
 		autoplay = bool(args.get("autoplay", false))
@@ -88,47 +90,58 @@ func _build_menu() -> void:
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_layer.add_child(menu)
 	var bg := ColorRect.new()
-	bg.color = Color(0.12, 0.28, 0.48)
+	bg.color = Color(0.18, 0.42, 0.28)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(bg)
+	var band := ColorRect.new()
+	band.color = Color(0.12, 0.28, 0.52)
+	band.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	band.offset_bottom = 150
+	menu.add_child(band)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -260
-	panel.offset_right = 260
-	panel.offset_top = -280
-	panel.offset_bottom = 280
+	panel.offset_left = -280
+	panel.offset_right = 280
+	panel.offset_top = -300
+	panel.offset_bottom = 300
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.10, 0.16, 0.24, 0.94), Color(0.92, 0.74, 0.28)))
 	menu.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
-	v.add_child(_title(Loc.t("game_title"), 32))
-	v.add_child(_title(Loc.t("game_subtitle"), 14))
+	var title := _title(Loc.t("game_title"), 36)
+	title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
+	v.add_child(title)
+	v.add_child(_title(Loc.t("game_subtitle"), 15))
 	nick_edit = LineEdit.new()
 	nick_edit.placeholder_text = Loc.t("nickname")
 	nick_edit.text = nickname
 	v.add_child(nick_edit)
-	lobby_edit = LineEdit.new()
-	lobby_edit.placeholder_text = Loc.t("lobby_url")
-	lobby_edit.text = lobby_url
-	v.add_child(lobby_edit)
-	v.add_child(_btn(Loc.t("solo"), _on_solo))
-	v.add_child(_btn(Loc.t("create_private"), func(): _on_create(false)))
-	v.add_child(_btn(Loc.t("create_public"), func(): _on_create(true)))
+	v.add_child(_styled_btn(Loc.t("solo"), _on_solo, Color(0.78, 0.22, 0.18)))
+	v.add_child(_styled_btn(Loc.t("create_private"), func(): _on_create(false), Color(0.16, 0.38, 0.68)))
+	v.add_child(_styled_btn(Loc.t("create_public"), func(): _on_create(true), Color(0.16, 0.48, 0.36)))
 	var join_row := HBoxContainer.new()
 	code_edit = LineEdit.new()
 	code_edit.placeholder_text = Loc.t("room_code")
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	join_row.add_child(code_edit)
-	join_row.add_child(_btn(Loc.t("join"), _on_join))
+	join_row.add_child(_styled_btn(Loc.t("join"), _on_join, Color(0.72, 0.52, 0.14)))
 	v.add_child(join_row)
-	v.add_child(_btn(Loc.t("public_rooms"), _refresh_rooms))
+	v.add_child(_styled_btn(Loc.t("public_rooms"), _refresh_rooms, Color(0.22, 0.28, 0.40)))
 	rooms_box = VBoxContainer.new()
 	v.add_child(rooms_box)
 	var lang := HBoxContainer.new()
-	lang.add_child(_btn(Loc.t("english"), func(): _set_lang("en")))
-	lang.add_child(_btn(Loc.t("mongolian"), func(): _set_lang("mn")))
+	lang.add_child(_styled_btn(Loc.t("english"), func(): _set_lang("en"), Color(0.20, 0.24, 0.34)))
+	lang.add_child(_styled_btn(Loc.t("mongolian"), func(): _set_lang("mn"), Color(0.20, 0.24, 0.34)))
 	v.add_child(lang)
-	v.add_child(_btn(Loc.t("how_to_play"), _show_howto))
+	v.add_child(_styled_btn(Loc.t("how_to_play"), _show_howto, Color(0.28, 0.22, 0.16)))
+	var advanced := _styled_btn(Loc.t("advanced"), func(): lobby_edit.visible = not lobby_edit.visible, Color(0.18, 0.18, 0.22))
+	v.add_child(advanced)
+	lobby_edit = LineEdit.new()
+	lobby_edit.placeholder_text = Loc.t("lobby_url")
+	lobby_edit.text = lobby_url
+	lobby_edit.visible = false
+	v.add_child(lobby_edit)
 	status_label = _title("", 14)
 	v.add_child(status_label)
 	howto_panel = PanelContainer.new()
@@ -409,10 +422,34 @@ func _title(text: String, size: int) -> Label:
 	return l
 
 func _btn(text: String, cb: Callable) -> Button:
+	return _styled_btn(text, cb, Color(0.20, 0.28, 0.40))
+
+func _styled_btn(text: String, cb: Callable, color: Color) -> Button:
 	var b := Button.new()
 	b.text = text
+	b.custom_minimum_size = Vector2(0, 36)
 	b.pressed.connect(cb)
+	var normal := _panel_style(color, color.lightened(0.25))
+	var hover := _panel_style(color.lightened(0.12), Color(0.98, 0.86, 0.42))
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
+	if font:
+		b.add_theme_font_override("font", font)
 	return b
+
+func _panel_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	return sb
 
 func _parse_args() -> Dictionary:
 	var out := {}
@@ -430,6 +467,8 @@ func _parse_args() -> Dictionary:
 			out["practice"] = true
 		elif a == "--demo-solo":
 			out["demo_solo"] = true
+		elif a == "--closeup":
+			out["closeup"] = true
 		elif a == "--lang" and i + 1 < args.size():
 			out["lang"] = args[i + 1]
 			i += 1

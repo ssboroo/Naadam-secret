@@ -5,33 +5,43 @@ var actors: Dictionary = {}
 var treasures: Dictionary = {}
 var camera: Camera3D
 var follow_id: int = 0
+var closeup: bool = false
 var _sun: DirectionalLight3D
 
 func build() -> void:
 	_make_environment()
 	_make_ground()
+	_make_hills()
 	_place("res://assets/models/original/wrestling_ring.glb", Vector3(0, 0, 0), 1.0)
 	_place("res://assets/models/original/archery_target.glb", Vector3(18, 0, -2), 1.0)
-	_place("res://assets/models/original/archery_target.glb", Vector3(20, 0, 1), 1.0)
+	_place("res://assets/models/original/archery_target.glb", Vector3(20.2, 0, 0.4), 1.0)
+	_place("res://assets/models/original/archery_target.glb", Vector3(22.2, 0, -1.6), 1.0)
 	_place("res://assets/models/cc0/kenney/mini/weapon-bow.glb", Vector3(16.5, 0, -1), 1.4)
 	_place("res://assets/models/original/horse_pen.glb", Vector3(-20, 0, -4), 1.0)
 	_spawn_horse(Vector3(-20.4, 0, -4.2), 0.4)
 	_spawn_horse(Vector3(-18.8, 0, -3.2), -0.6)
 	_spawn_horse(Vector3(-21.2, 0, -2.6), 1.2)
+	_spawn_horse(Vector3(-19.4, 0, -5.4), 2.4)
+	for i in 6:
+		_place("res://assets/models/original/ger.glb", Vector3(-30 + i * 5.2, 0, 27), 1.0, 0.15 * i)
+	for i in 3:
+		_place("res://assets/models/original/ger.glb", Vector3(24, 0, 8 + i * 5.4), 0.92, -0.6)
 	for i in 5:
-		_place("res://assets/models/original/ger.glb", Vector3(-28 + i * 5.5, 0, 26), 1.0, i * 0.3)
-	for i in 4:
-		_place("res://assets/models/original/festival_tent.glb", Vector3(12 + i * 4.5, 0, 22), 1.0)
-	_place("res://assets/models/original/food_stall.glb", Vector3(-16, 0, 12), 1.0, 0.4)
-	_place("res://assets/models/original/food_stall.glb", Vector3(-12, 0, 14), 1.0, -0.2)
-	_place("res://assets/models/original/food_stall.glb", Vector3(-18, 0, 15), 1.0, 0.8)
+		_place("res://assets/models/original/festival_tent.glb", Vector3(8 + i * 4.6, 0, 23), 1.0, i * 0.2)
+	_place("res://assets/models/original/festival_tent.glb", Vector3(-8, 0, -22), 1.0, 0.4)
+	_place("res://assets/models/original/festival_tent.glb", Vector3(-13, 0, -20), 0.9, -0.3)
+	var stalls: Array[Vector3] = [Vector3(-17, 0, 12), Vector3(-12.5, 0, 14.5), Vector3(-19, 0, 16), Vector3(14, 0, 12), Vector3(18.5, 0, 14)]
+	for stall in stalls:
+		_place("res://assets/models/original/food_stall.glb", stall, 1.0, stall.x * 0.02)
 	_place("res://assets/models/original/craft_table.glb", Vector3(18, 0, -16), 1.0)
 	_place("res://assets/models/original/escape_gate.glb", Vector3(-28, 0, -28), 1.0, 0.7)
-	for i in 8:
-		_place("res://assets/models/original/flag.glb", Vector3(-30 + i * 8, 0, -34), 1.0)
+	for i in 10:
+		_place("res://assets/models/original/banner.glb", Vector3(-32 + i * 7.0, 0, -34), 1.0)
+		_place("res://assets/models/original/flag.glb", Vector3(-28 + i * 6.2, 0, 33), 0.9, 0.2)
 	_scatter_nature()
 	_make_wrestlers()
 	_make_archers()
+	_make_spectators()
 	camera = Camera3D.new()
 	camera.fov = 55
 	camera.current = true
@@ -112,27 +122,46 @@ func _update_camera(snap: Dictionary) -> void:
 			yaw = float(p.yaw)
 			break
 	var back := Vector3(sin(yaw), 0, cos(yaw))
-	var desired := target - back * 5.6 + Vector3(0, 2.45, 0)
+	var desired: Vector3
+	if closeup:
+		desired = Vector3(3.2, 1.7, 7.4)
+		target = Vector3(0.4, 1.25, 1.2)
+	else:
+		desired = target - back * 5.4 + Vector3(0, 2.35, 0)
 	if camera.global_position == Vector3.ZERO:
 		camera.global_position = desired
 	else:
 		camera.global_position = camera.global_position.lerp(desired, 0.18)
-	camera.look_at(target + Vector3(0, 0.85, 0), Vector3.UP)
+	camera.look_at(target + Vector3(0, 0.35 if closeup else 0.85, 0), Vector3.UP)
 
 func _make_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.45, 0.72, 0.95)
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.28, 0.55, 0.92)
+	sky_mat.sky_horizon_color = Color(0.98, 0.78, 0.48)
+	sky_mat.ground_bottom_color = Color(0.32, 0.42, 0.22)
+	sky_mat.ground_horizon_color = Color(0.86, 0.72, 0.42)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.72, 0.78, 0.70)
-	e.ambient_light_energy = 0.7
+	e.ambient_light_color = Color(0.92, 0.82, 0.64)
+	e.ambient_light_energy = 0.85
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.86, 0.78, 0.58)
+	e.fog_density = 0.0025
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.18
+	e.adjustment_contrast = 1.06
 	env.environment = e
 	add_child(env)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-48, 35, 0)
-	_sun.light_energy = 1.15
+	_sun.rotation_degrees = Vector3(-42, 28, 0)
+	_sun.light_color = Color(1.0, 0.93, 0.78)
+	_sun.light_energy = 1.25
 	_sun.shadow_enabled = true
 	add_child(_sun)
 
@@ -142,8 +171,11 @@ func _make_ground() -> void:
 	plane.size = Vector2(96, 96)
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.62, 0.30)
+	mat.albedo_color = Color(0.72, 0.86, 0.48)
 	mat.roughness = 0.95
+	if ResourceLoader.exists("res://assets/textures/steppe.png"):
+		mat.albedo_texture = load("res://assets/textures/steppe.png")
+		mat.uv1_scale = Vector3(18, 18, 18)
 	ground.material_override = mat
 	add_child(ground)
 	var dirt := MeshInstance3D.new()
@@ -191,12 +223,36 @@ func _scatter_nature() -> void:
 		var rad := rng.randf_range(34, 44)
 		var path: String = trees[i % trees.size()]
 		_place(path, Vector3(cos(ang) * rad, 0, sin(ang) * rad), rng.randf_range(0.9, 1.3), rng.randf() * TAU)
-	for i in 8:
-		_place("res://assets/models/cc0/quaternius/nature_megakit/Rock_Medium_1.gltf", Vector3(rng.randf_range(-36, 36), 0, rng.randf_range(-36, 36)), 1.0, rng.randf() * TAU)
-		_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common.gltf", Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(20, 32)), 1.1)
-		_place("res://assets/models/cc0/quaternius/nature_megakit/Grass_Common_Tall.gltf", Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-30, 30)), 1.0)
+	for i in 14:
+		_place("res://assets/models/original/steppe_rock.glb", Vector3(rng.randf_range(-34, 34), 0, rng.randf_range(-32, 32)), rng.randf_range(0.7, 1.15), rng.randf() * TAU)
+		_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common.gltf", Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-30, 32)), 1.0)
+		_place("res://assets/models/cc0/quaternius/nature_megakit/Grass_Common_Tall.gltf", Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), 1.15)
+	var hides: Array[Vector3] = [Vector3(-6, 0, 8), Vector3(7, 0, -9), Vector3(-22, 0, 6), Vector3(11, 0, 6)]
+	for hide in hides:
+		_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common_Flowers.gltf", hide, 1.35)
+		_place("res://assets/models/original/steppe_rock.glb", hide + Vector3(1.4, 0, 0.6), 1.0)
 	_place("res://assets/models/cc0/quaternius/nature_megakit/Bush_Common_Flowers.gltf", Vector3(-10, 0, 18), 1.2)
 	_place("res://assets/models/cc0/quaternius/bonfire.glb", Vector3(8, 0, 20), 1.0)
+
+func _make_hills() -> void:
+	var spots: Array[Vector3] = [
+		Vector3(-48, -1.2, 18), Vector3(46, -1.4, -10), Vector3(-20, -1.6, 52),
+		Vector3(18, -1.5, -52), Vector3(50, -1.3, 28), Vector3(-52, -1.2, -24),
+	]
+	for i in spots.size():
+		_place("res://assets/models/original/hill.glb", spots[i], 1.0 + (i % 3) * 0.15, i * 0.7)
+
+func _make_spectators() -> void:
+	for i in 8:
+		var person := CharacterView.new()
+		add_child(person)
+		var palette: Array = [[0.75, 0.18, 0.2], [0.16, 0.38, 0.72], [0.18, 0.52, 0.34], [0.86, 0.62, 0.16]]
+		person.setup(2200 + i, i % 4, palette[i % 4], i % 4, true, true)
+		var ang := float(i) / 8.0 * TAU
+		person.position = Vector3(cos(ang) * 8.4, 0, sin(ang) * 8.4)
+		person.rotation.y = ang + PI
+		person.play_state("idle")
+		person.set_display_name("")
 
 func _make_wrestlers() -> void:
 	for i in 2:

@@ -54,6 +54,8 @@ func _layout() -> void:
 	_sprint.position = Vector2(s.x - 210, s.y - 108)
 	_action.size = Vector2(88, 88)
 	_sprint.size = Vector2(72, 72)
+	_style_round(_action, Color(0.82, 0.24, 0.18))
+	_style_round(_sprint, Color(0.16, 0.42, 0.72))
 
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -97,3 +99,15 @@ func _round_button(text: String) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	return b
+
+func _style_round(button: Button, color: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(28)
+	sb.set_border_width_all(3)
+	sb.border_color = Color(1, 0.92, 0.7)
+	button.add_theme_stylebox_override("normal", sb)
+	button.add_theme_stylebox_override("hover", sb)
+	button.add_theme_stylebox_override("pressed", sb)
+	button.add_theme_color_override("font_color", Color(1, 1, 1))
+	button.add_theme_font_size_override("font_size", 28)

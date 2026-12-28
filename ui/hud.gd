@@ -48,8 +48,9 @@ func _layout_hud() -> void:
 		slots.position = Vector2(s.x * 0.5 - 220, s.y - 78)
 		slots.size = Vector2(440, 40)
 	if action_button:
-		action_button.position = Vector2(s.x - 150, s.y - 168)
-		action_button.size = Vector2(120, 44)
+		action_button.position = Vector2(s.x - 168, s.y - 188)
+		action_button.size = Vector2(132, 48)
+		action_button.visible = s.x > 900
 	if craft_panel:
 		craft_panel.position = Vector2(s.x * 0.5 - 180, s.y * 0.5 - 120)
 		craft_panel.size = Vector2(360, 240)
@@ -107,8 +108,9 @@ func _build() -> void:
 	portraits.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(portraits)
 
-	timer_label = _label(28)
+	timer_label = _label(30)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	timer_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
 	add_child(timer_label)
 
 	role_label = _label(16)
@@ -131,14 +133,21 @@ func _build() -> void:
 	action_button = Button.new()
 	action_button.text = Loc.t("interact")
 	action_button.pressed.connect(func(): action_pressed.emit())
+	var action_style := StyleBoxFlat.new()
+	action_style.bg_color = Color(0.78, 0.22, 0.16)
+	action_style.set_corner_radius_all(12)
+	action_style.set_border_width_all(2)
+	action_style.border_color = Color(0.98, 0.84, 0.4)
+	action_button.add_theme_stylebox_override("normal", action_style)
+	action_button.add_theme_color_override("font_color", Color(1, 1, 1))
 	add_child(action_button)
 
 	var chat_panel := VBoxContainer.new()
-	chat_panel.position = Vector2(16, 0)
-	chat_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	chat_panel.offset_top = -168
-	chat_panel.offset_bottom = -78
-	chat_panel.offset_right = 300
+	chat_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	chat_panel.offset_left = -280
+	chat_panel.offset_right = -16
+	chat_panel.offset_top = 86
+	chat_panel.offset_bottom = 210
 	add_child(chat_panel)
 	chat_box = RichTextLabel.new()
 	chat_box.custom_minimum_size = Vector2(300, 80)
@@ -218,11 +227,23 @@ func _refresh_portraits(players: Array) -> void:
 		c.queue_free()
 	for p in players:
 		var box := VBoxContainer.new()
-		var face := ColorRect.new()
+		var frame := PanelContainer.new()
 		var deel: Array = p.get("deel", [0.6, 0.2, 0.2])
-		face.color = Color(float(deel[0]), float(deel[1]), float(deel[2]))
-		face.custom_minimum_size = Vector2(42, 42)
-		box.add_child(face)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(float(deel[0]), float(deel[1]), float(deel[2]))
+		style.set_corner_radius_all(22)
+		style.set_border_width_all(3)
+		style.border_color = Color(0.98, 0.84, 0.38)
+		frame.add_theme_stylebox_override("panel", style)
+		frame.custom_minimum_size = Vector2(46, 46)
+		var face := Label.new()
+		face.text = str(p.get("name", "?")).substr(0, 1).to_upper()
+		face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		face.add_theme_font_size_override("font_size", 20)
+		face.add_theme_color_override("font_color", Color(1, 1, 1))
+		frame.add_child(face)
+		box.add_child(frame)
 		var n := _label(12)
 		n.text = str(p.get("name", ""))
 		box.add_child(n)
@@ -234,6 +255,13 @@ func _refresh_slots(snap: Dictionary, role: String) -> void:
 	var you: Dictionary = snap.get("you", {})
 	var carrying := str(you.get("carrying", ""))
 	for t in snap.get("treasures", []):
+		var chip := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.12, 0.16, 0.22, 0.88)
+		style.set_corner_radius_all(8)
+		style.set_border_width_all(2)
+		style.border_color = Color(0.92, 0.74, 0.28) if carrying == str(t.id) or bool(t.get("delivered", false)) else Color(0.45, 0.48, 0.52)
+		chip.add_theme_stylebox_override("panel", style)
 		var lab := _label(12)
 		var mark := "○"
 		if bool(t.get("delivered", false)):
@@ -241,7 +269,8 @@ func _refresh_slots(snap: Dictionary, role: String) -> void:
 		elif carrying == str(t.id):
 			mark = "◆"
 		lab.text = "%s %s" % [mark, Loc.t(str(t.get("name_key", "treasure_cup")))]
-		slots.add_child(lab)
+		chip.add_child(lab)
+		slots.add_child(chip)
 	if role == "guard":
 		var w := _label(12)
 		w.text = "%s %d/3" % [Loc.t("wrong_arrests"), int(snap.get("wrong", 0))]

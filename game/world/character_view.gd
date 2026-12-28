@@ -17,6 +17,7 @@ func setup(id: int, body: int, deel: Array, hat_index: int, npc: bool, visitor_c
 	add_child(_model)
 	_hide_fantasy_gear(_model)
 	_recolor_body(_model, deel)
+	_keep_face_visible(_model)
 	_anim = _find_anim(_model)
 	if visitor_clothes:
 		_attach_clothing(deel, hat_index)
@@ -97,17 +98,19 @@ func _attach_clothing(deel: Array, hat_index: int) -> void:
 	var hat_colors := [Color(0.16, 0.28, 0.55), Color(0.55, 0.16, 0.16), Color(0.18, 0.38, 0.22), Color(0.35, 0.22, 0.12)]
 	_tint(hat_node, hat_colors[hat_index % hat_colors.size()])
 	if skel:
-		var hips := BoneAttachment3D.new()
-		hips.bone_name = "hips" if skel.find_bone("hips") >= 0 else "Hips"
-		skel.add_child(hips)
-		deel_node.scale = Vector3(1.55, 1.7, 1.55)
-		deel_node.position = Vector3(0, -0.95, 0)
-		hips.add_child(deel_node)
+		var chest := BoneAttachment3D.new()
+		chest.bone_name = "chest" if skel.find_bone("chest") >= 0 else "Hips"
+		skel.add_child(chest)
+		deel_node.scale = Vector3.ONE * 1.05
+		deel_node.position = Vector3(0, -0.78, 0)
+		chest.add_child(deel_node)
+		_attach_sleeve(skel, "upperarm.l", color, true)
+		_attach_sleeve(skel, "upperarm.r", color, false)
 		var head := BoneAttachment3D.new()
 		head.bone_name = "head" if skel.find_bone("head") >= 0 else "Head"
 		skel.add_child(head)
-		hat_node.scale = Vector3.ONE * 1.35
-		hat_node.position = Vector3(0, 0.22, 0)
+		hat_node.scale = Vector3.ONE * 0.78
+		hat_node.position = Vector3(0, 0.18, 0.0)
 		head.add_child(hat_node)
 	else:
 		deel_node.position = Vector3(0, 0.7, 0)
@@ -128,7 +131,8 @@ func _hide_fantasy_gear(node: Node) -> void:
 
 func _recolor_body(node: Node, deel: Array) -> void:
 	var tint := Color(float(deel[0]), float(deel[1]), float(deel[2]))
-	if node is MeshInstance3D and (node as MeshInstance3D).visible:
+	var label := str(node.name).to_lower()
+	if node is MeshInstance3D and (node as MeshInstance3D).visible and not label.contains("head"):
 		var mesh := node as MeshInstance3D
 		var src: Material = mesh.get_active_material(0)
 		var mat: StandardMaterial3D
@@ -136,12 +140,44 @@ func _recolor_body(node: Node, deel: Array) -> void:
 			mat = (src as StandardMaterial3D).duplicate()
 		else:
 			mat = StandardMaterial3D.new()
-		mat.albedo_color = tint.lerp(Color(1, 1, 1), 0.35)
+		mat.albedo_color = tint.lerp(Color(1, 1, 1), 0.42)
 		mesh.material_override = mat
 	for child in node.get_children():
 		if child is Node3D and not (child as Node3D).visible:
 			continue
 		_recolor_body(child, deel)
+
+func _keep_face_visible(node: Node) -> void:
+	if node is MeshInstance3D and str(node.name).to_lower().contains("head"):
+		var mesh := node as MeshInstance3D
+		mesh.material_override = null
+	for child in node.get_children():
+		_keep_face_visible(child)
+
+func _attach_sleeve(skel: Skeleton3D, bone: String, color: Color, left: bool) -> void:
+	if skel.find_bone(bone) < 0:
+		return
+	var attach := BoneAttachment3D.new()
+	attach.bone_name = bone
+	skel.add_child(attach)
+	var sleeve := AssetLib.instantiate_model("res://assets/models/original/deel_sleeve.glb")
+	_tint(sleeve, color)
+	sleeve.scale = Vector3.ONE * 1.05
+	sleeve.rotation_degrees = Vector3(0, 0, 180 if left else 0)
+	sleeve.position = Vector3(-0.02 if left else 0.02, 0, 0)
+	attach.add_child(sleeve)
+
+func _tint_named(node: Node, color: Color, names: Array) -> void:
+	var label := str(node.name).to_lower()
+	var match_name := false
+	for n in names:
+		if label.contains(str(n)):
+			match_name = true
+	if match_name:
+		_tint(node, color)
+		return
+	for child in node.get_children():
+		_tint_named(child, color, names)
 
 func _tint(node: Node, color: Color) -> void:
 	if node is MeshInstance3D:

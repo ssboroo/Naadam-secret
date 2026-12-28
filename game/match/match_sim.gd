@@ -11,7 +11,7 @@ const ROUND_SECONDS := 180.0
 const ASSIGN_SECONDS := 4.0
 const MAX_WRONG_ARRESTS := 3
 const TREASURES_TO_WIN := 2
-const NPC_COUNT := 12
+const NPC_COUNT := 16
 
 var phase: String = "waiting"
 var time_left: float = ROUND_SECONDS
